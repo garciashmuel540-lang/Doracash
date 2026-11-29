@@ -36,6 +36,7 @@ export function ItemRow({
         <input
           type="range"
           min={0}
+          step={0.01}
           max={max || 5000}
           value={amount}
           onChange={(e) => onAmount(Number(e.target.value))}
@@ -43,7 +44,7 @@ export function ItemRow({
           className="min-w-0 w-full flex-1 accent-gold"
         />
         <div className="w-28 shrink-0">
-          <MoneyField label={`Monto de ${name}`} value={amount} onChange={onAmount} outflow={role !== "life"} />
+          <MoneyField label={`Monto de ${name}`} value={amount} commitOnBlur onChange={onAmount} outflow={role !== "life"} />
         </div>
       </div>
     </li>

@@ -70,7 +70,7 @@ function IAChatPage() {
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30000)]),
         body: JSON.stringify({
           mensaje: message,
-          contexto: advisorContext(openPeriod({ periods }), goals, tarjeta || null),
+          contexto: advisorContext(openPeriod({ periods }), goals, tarjeta || null, periods),
           personaje,
           historial: recentChatHistory(mensajes),
         }),

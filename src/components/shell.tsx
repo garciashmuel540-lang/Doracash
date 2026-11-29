@@ -4,7 +4,7 @@ import { WalletCards, PiggyBank, History, LineChart, Settings, Sun, Moon, Sparkl
 import { Toaster } from "sonner";
 import { feedbackToast as toast } from "@/lib/feedback-toast";
 import { cn } from "@/lib/cn";
-import { useFinance, sanitizeData, importFinance } from "@/lib/store";
+import { useFinance, importFinance } from "@/lib/store";
 import { CloudSettings, useCloudFinance } from "./cloud-settings";
 import { FinancialCompanions } from "./financial-companions";
 import { InteractionFeedback } from "./interaction-feedback";
@@ -38,6 +38,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [dialog, setDialog] = useState<"settings" | "recovery" | null>(null);
   const theme = useFinance((state) => state.theme);
   const setTheme = useFinance((state) => state.setTheme);
+  const needsReview = useFinance(s => s.backupNeedsReview);
   const path = useLocation().pathname;
 
   useEffect(() => {
@@ -87,7 +88,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {/* Contenido Principal */}
         <div className="min-w-0 flex-1 relative">
           <main id="main-content" tabIndex={-1} className="app-main px-4 pt-6 pb-8 md:px-8 md:pt-10">
-            <div key={path} className="page-content">{children}</div>
+            <div key={path} className="page-content">{needsReview ? <section role="alert" className="card p-5"><h2>Tu respaldo necesita revisión</h2>
+                <p>Descargá el archivo original para revisar los montos o restaurar una copia verificada.</p>
+                <Button onClick={() => setDialog("recovery")}>Revisar respaldo</Button></section> : children}</div>
           </main>
           
 
@@ -204,7 +207,9 @@ function SettingsDialog({ open, recovery, onOpenChange }: { open: boolean; recov
 
   function download() {
     const { periods, goals, theme, introDismissed } = useFinance.getState();
-    const blob = new Blob([JSON.stringify({ version: 1, periods, goals, theme, introDismissed }, null, 2)], { type: "application/json" });
+    const blob = new Blob([useFinance.getState().backupNeedsReview
+      ? localStorage.getItem("finanzas-store") ?? ""
+      : JSON.stringify({ version: 1, periods, goals, theme, introDismissed }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -220,11 +225,10 @@ function SettingsDialog({ open, recovery, onOpenChange }: { open: boolean; recov
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        if (!sanitizeData(parsed)) {
+        if (!importFinance(parsed.state ?? parsed)) {
           setError("Ese archivo no parece un respaldo de Doracash.");
           return;
         }
-        importFinance(parsed);
         setError("");
         onOpenChange(false);
         toast.success("Respaldo restaurado");
@@ -240,7 +244,7 @@ function SettingsDialog({ open, recovery, onOpenChange }: { open: boolean; recov
       <div className="flex flex-col gap-3">
         {!recovery && <FeedbackSettings />}
         <CloudSettings {...sync} recovery={recovery} />
-        {!recovery && <Button variant="quiet" full onClick={download}>Descargar respaldo</Button>}
+        <Button variant="quiet" full onClick={download}>Descargar respaldo</Button>
         <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-surface-2 px-5 text-sm font-medium">
           Restaurar respaldo
           <input type="file" accept="application/json,.json" className="sr-only" onChange={(event) => onFile(event.target.files?.[0])} />

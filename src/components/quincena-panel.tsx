@@ -1,3 +1,4 @@
+import { subtractMoney, sumMoney, addMoney, currentBalances, totalBalance, paymentSources } from "@/lib/money";
 import * as RadioGroup from "@radix-ui/react-radio-group";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronDown, Pencil, Plus, PiggyBank, Trash2, Wallet, X } from "lucide-react";
@@ -7,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { PageHeader, useShell } from "@/components/shell";
 import { playFeedback } from "@/lib/feedback";
 import { cn } from "@/lib/cn";
-import { comparable, repeatedCharges, todayInManagua } from "@/lib/daily";
+import { comparable, repeatedCharges, todayInManagua, inPeriod, savingsCapacity, spendableSurplus } from "@/lib/daily";
 import { ExportRubros } from "./export-rubros";
 import { Paycheck } from "./paycheck";
 import { SpendingPlanner } from "./spending-planner";
@@ -149,7 +150,11 @@ export function QuincenaPanel() {
     });
   }
 
-  const bankBalance = estimatedBankBalance(period);
+  const bankBalance = totalBalance(currentBalances(period));
+  const adjustment = subtractMoney(bankBalance, estimatedBankBalance(period));
+  const canSave = savingsCapacity(period);
+  const spendable = spendableSurplus(period);
+  const todayIsInPeriod = inPeriod(todayInManagua(), period);
   const expenses = periodExpenses(period);
   const deferred = deferredPaymentsTotal(period);
   const surplus = periodSurplus(period);
@@ -157,7 +162,7 @@ export function QuincenaPanel() {
   const rate = savingsRate(period);
   const hasFunds = periodFunds(period) > 0;
   const received = period.income > 0;
-  const reserved = periodFunds(period) - expenses - surplus;
+  const reserved = subtractMoney(periodFunds(period), expenses, surplus);
 
   return (
     <div className="dashboard-home">
@@ -168,10 +173,11 @@ export function QuincenaPanel() {
 
       <section className="hero-card balance-overview">
         <div className="balance-main">
-          <div className="balance-topline"><p className="balance-eyebrow"><Wallet className="size-4" /> {hasFunds ? (surplus < 0 ? "Te falta para cubrir la quincena" : "Lo que te queda libre") : "Gastos anotados"}</p><span className="currency-badge">C$ · NIO</span></div>
+          <div className="balance-topline"><p className="balance-eyebrow"><Wallet className="size-4" /> {hasFunds ? (surplus < 0 ? "Te falta para cubrir la quincena" : "Margen libre del presupuesto") : "Gastos anotados"}</p><span className="currency-badge">C$ · NIO</span></div>
           <p className={cn("balance-amount font-display tabular-nums", hasFunds && surplus < 0 ? "text-bad" : "text-fg")}>{formatMoney(hasFunds ? Math.abs(surplus) : expenses)}</p>
           <p className="balance-caption">{received ? "Después de tus gastos, ahorros y reservas de esta quincena." : hasFunds ? "Disponible del saldo anterior mientras registrás tu pago." : "Anotá tus gastos. Cuando te paguen, registrá el monto para ver cuánto te queda."}</p>
-          {surplus > 0 && <Button aria-haspopup="dialog" className="mt-6" onClick={() => { setSavingsAmount(surplus); setAddToSavingsOpen(true); }}>
+          {spendable < surplus && <p>Disponible según tu conteo · <strong>{formatMoney(spendable)}</strong></p>}
+          {canSave > 0 && <Button aria-haspopup="dialog" className="mt-6" onClick={() => { setSavingsAmount(canSave); setAddToSavingsOpen(true); }}>
             <PiggyBank className="size-4" /> Agregar a ahorros <ArrowUpRight className="size-4" />
           </Button>}
         </div>
@@ -205,7 +211,7 @@ export function QuincenaPanel() {
       <DailyTools key={period.id} period={period} />
       <SpendingPlanner key={"plan-" + period.id} period={period} />
 
-      {hasFunds && <details className="bank-summary card mt-4 px-4 py-3">
+      {(hasFunds || period.reconciliation) && <details className="bank-summary card mt-4 px-4 py-3">
         <summary className="cursor-pointer text-sm font-medium">
           Saldo después de pagos registrados <strong className="ml-2 tabular-nums"><MoneyAmount value={bankBalance} /></strong>
         </summary>
@@ -217,12 +223,15 @@ export function QuincenaPanel() {
           <div className="flex flex-wrap justify-between gap-x-2">
             <dt>Pagos registrados</dt><dd><MoneyAmount value={-paidRubrosTotal(period)} /></dd>
           </div>
-          {period.categories.filter((category) => categoryPaidAmount(category) > 0).map((category) => (
+          {period.categories.filter(category => categoryPaidAmount(category) > 0).map(category => {
+            const sources = paymentSources(category, (period.movements ?? []).filter(m => m.categoryId === category.id));
+            return (
             <div key={category.id} className="flex flex-wrap justify-between gap-x-2 pl-3 text-xs text-muted">
-              <dt>{category.name} · {category.moneyLocation === "cash" ? "Efectivo" : "Cuenta"}</dt>
+              <dt>{category.name} · {sources.cash > 0 && `Efectivo ${formatMoney(sources.cash)} `}{sources.account > 0 && `Cuenta ${formatMoney(sources.account)}`}</dt>
               <dd><MoneyAmount value={-categoryPaidAmount(category)} /></dd>
             </div>
-          ))}
+          );})}
+          {adjustment !== 0 && <div className="flex justify-between"><dt>Ajuste del conteo inicial</dt><dd>{formatMoney(adjustment)}</dd></div>}
           <div className="flex flex-wrap justify-between gap-x-2">
             <dt>Apartado a ahorros</dt><dd><MoneyAmount value={-(period.setAside || 0)} /></dd>
           </div>
@@ -260,13 +269,13 @@ export function QuincenaPanel() {
         className="distribution-strip card mt-4 grid grid-cols-2 divide-x divide-line py-3"
       >
         <div className="min-w-0 px-4">
-          <dt className="text-sm text-muted">Por pagar en efectivo</dt>
+          <dt className="text-sm text-muted">Por pagar esta quincena en efectivo</dt>
           <dd className="mt-1 break-words font-display text-xl tabular-nums text-gold">
             {formatMoney(cash)}
           </dd>
         </div>
         <div className="min-w-0 px-4">
-          <dt className="text-sm text-muted">Por pagar desde cuenta</dt>
+          <dt className="text-sm text-muted">Por pagar esta quincena desde cuenta</dt>
           <dd className="mt-1 break-words font-display text-xl tabular-nums">
             {formatMoney(account)}
           </dd>
@@ -299,7 +308,7 @@ export function QuincenaPanel() {
                 <h3><button type="button" id={"rubro-" + category.id} aria-expanded={open} aria-controls={open ? `category-${category.id}` : undefined}
                   onClick={() => setOpenIds(prev => ({ ...prev, [category.id]: !open }))}>
                   <span className="rubro-dot" style={{ backgroundColor: `var(--cat-${category.tone})` }} />
-                  <span><strong>{category.name}</strong><small>{total === 0 ? "Sin monto" : paid ? "Pagado" : paidAmount > 0 ? `Abonado · faltan ${formatMoney(total - paidAmount)}` : "Pendiente"}</small></span>
+                  <span><strong>{category.name}</strong><small>{total === 0 ? "Sin monto" : paid ? "Pagado" : paidAmount > 0 ? `Abonado · faltan ${formatMoney(subtractMoney(total, paidAmount))}` : "Pendiente"}</small></span>
                   <ChevronDown className={cn("size-4 shrink-0 text-muted", open && "rotate-180")} />
                 </button></h3>
                 <button type="button" className="rubro-amount" aria-label={`Editar monto de ${category.name}`} onClick={() => {
@@ -337,7 +346,7 @@ export function QuincenaPanel() {
                       className="size-4 shrink-0 accent-good"
                       aria-label={`Pagado: ${category.name}`}
                       checked={paid}
-                      disabled={total <= 0}
+                      disabled={total <= 0 || !todayIsInPeriod}
                       onChange={(event) => {
                         const checked = event.currentTarget.checked;
                         announceChange(checked ? "Pago registrado" : "Pago retirado",
@@ -355,7 +364,7 @@ export function QuincenaPanel() {
                   </div>
                   <div>
                     <dt>Pendiente</dt>
-                    <dd>{formatMoney(total - paidAmount)}</dd>
+                    <dd>{formatMoney(subtractMoney(total, paidAmount))}</dd>
                   </div>
                 </dl>
               )}
@@ -385,7 +394,7 @@ export function QuincenaPanel() {
                   </RadioGroup.Item>
                 </RadioGroup.Root>
                 {!paid && total > 0 && (
-                  <Button type="button" variant="quiet" aria-haspopup="dialog" className="category-abono" onClick={() => {
+                  <Button type="button" variant="quiet" aria-haspopup="dialog" disabled={!todayIsInPeriod} className="category-abono" onClick={() => {
                     setDuplicateConfirmed(false);
                     setPaymentAmount(0);
                     setPaymentId(category.id);
@@ -409,9 +418,9 @@ export function QuincenaPanel() {
                         name={item.name}
                         amount={item.amount}
                         max={item.max}
-                        onAmount={(amount) => setItemAmount(item.id, amount)}
+                        onAmount={amount => { if (!setItemAmount(item.id, amount)) toast.error("Revisá los pagos registrados antes de cambiar el monto."); }}
                         onName={(name) => renameItem(item.id, name)}
-                        onRemove={() => removeItem(item.id)}
+                        onRemove={() => { if (!removeItem(item.id)) toast.error("Revisá los pagos registrados antes de eliminar la partida."); }}
                         role={item.roleOverride || category.role}
                         onRoleChange={(newRole) => setItemRole(item.id, newRole)}
                       />
@@ -426,15 +435,16 @@ export function QuincenaPanel() {
                         <Button
                           full
                           onClick={() => {
-                            const otherTotal = category.items.slice(1).reduce((sum, item) => sum + item.amount, 0);
+                            const otherTotal = sumMoney(category.items.slice(1).map(i => i.amount));
                             const first = category.items[0];
 
-                            if (first) {
-                              setItemAmount(first.id, Math.max(0, categoryAmount - otherTotal));
-                            } else {
-                              addItem(category.id, category.name, categoryAmount);
+                            if (categoryAmount < otherTotal) {
+                              toast.error("Las otras partidas suman " + formatMoney(otherTotal) + ". Ajustá sus montos primero.");
+                              return;
                             }
-
+                            const saved = first ? setItemAmount(first.id, subtractMoney(categoryAmount, otherTotal))
+                              : addItem(category.id, category.name, categoryAmount);
+                            if (!saved) { toast.error("Revisá los pagos registrados antes de cambiar el monto."); return; }
                             setEditingCategory(null);
                             toast.success("Monto actualizado");
                           }}
@@ -494,7 +504,7 @@ export function QuincenaPanel() {
           {!received && <Paycheck key={period.id} period={period} />}
           <div className="daily-note"><div>Saldo estimado al cierre · <strong>{formatMoney(bankBalance)}</strong></div>
             <div>Pagos y abonos registrados · {formatMoney(paidRubrosTotal(period))}</div>
-            <details><summary>Pendiente para la próxima quincena · {formatMoney(period.categories.reduce((sum, c) => sum + categoryPendingAmount(c), 0))}</summary>
+            <details><summary>Pendiente para la próxima quincena · {formatMoney(sumMoney(period.categories.map(categoryPendingAmount)))}</summary>
               {period.categories.filter(c => categoryPendingAmount(c) > 0).map(c => <button type="button" className="pending-link" key={c.id} onClick={() => showCategory(c.id)}><span>{c.name}</span><strong>{formatMoney(categoryPendingAmount(c))} ›</strong></button>)}
             </details></div>
           <ExportRubros period={period} />
@@ -519,12 +529,12 @@ export function QuincenaPanel() {
           <div className="flex flex-col gap-3 p-5">
             <p className="text-sm text-muted">Saldo del rubro {formatMoney(paymentRemaining)}</p>
             <MoneyField label="Monto del abono" value={paymentAmount} onChange={v => { setDuplicateConfirmed(false); setPaymentAmount(v); }} />
-            {paymentAmount > 0 && paymentAmount < paymentRemaining && <p className="text-sm text-muted">Quedarán {formatMoney(paymentRemaining - paymentAmount)} para la otra quincena.</p>}
+            {paymentAmount > 0 && paymentAmount < paymentRemaining && <p className="text-sm text-muted">Quedarán {formatMoney(subtractMoney(paymentRemaining, paymentAmount))} para la otra quincena.</p>}
             {repeatedAbono && <p className="daily-note text-sm" role="status">Ya hay un abono por ese monto y concepto hoy.</p>}
             <Button disabled={paymentAmount <= 0 || paymentAmount > paymentRemaining} onClick={() => {
               if (repeatedAbono && !duplicateConfirmed) { setDuplicateConfirmed(true); return; }
               announceChange("Abono registrado", setCategoryPayment(paymentCategory.id,
-                categoryPaidAmount(paymentCategory) + paymentAmount));
+                addMoney(categoryPaidAmount(paymentCategory), paymentAmount)));
               setPaymentId(null);
             }}>{repeatedAbono && duplicateConfirmed ? "Confirmar otro abono igual" : "Guardar abono"}</Button>
             {categoryPaidAmount(paymentCategory) > 0 && (
@@ -567,7 +577,7 @@ export function QuincenaPanel() {
 
       <Modal title="Agregar a ahorros" open={addToSavingsOpen} onOpenChange={setAddToSavingsOpen}>
         <div className="p-5 flex flex-col gap-4">
-          <h2 className="text-xl font-bold">Agregar a Ahorros</h2>
+          <h2 className="text-xl font-bold">Agregar a Ahorros</h2><p>Disponible desde cuenta · {formatMoney(canSave)}</p>
           <p className="text-sm text-muted">¿Cuánto quieres apartar?</p>
           <MoneyField label="Monto a apartar" value={savingsAmount} onChange={setSavingsAmount} />
 
@@ -578,7 +588,7 @@ export function QuincenaPanel() {
                 key={banco}
                 variant="ghost"
                 className="w-full justify-between bg-surface-2"
-                disabled={savingsAmount <= 0 || savingsAmount > surplus}
+                disabled={savingsAmount <= 0 || savingsAmount > canSave}
                 onClick={() => {
                   const undo = transferToSavings(banco, savingsAmount);
                   if (!undo) {

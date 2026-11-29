@@ -1,3 +1,4 @@
+import { subtractMoney } from "@/lib/money";
 import { ExportRubros } from "@/components/export-rubros";
 import { MoneyAmount } from "@/components/ui";
 import { createFileRoute } from "@tanstack/react-router";
@@ -5,7 +6,7 @@ import { PageHeader } from "@/components/shell";
 import { useFinance } from "@/lib/store";
 import {
   categoryPaidAmount, categoryPendingAmount, categoryTotal, formatRange, formatMoney,
-  periodExpenses, periodSurplus, roleAmount, sortedPeriods,
+  currentSundayReserve, periodExpenses, periodSurplus, roleAmount, sortedPeriods,
 } from "@/lib/finance";
 
 export const Route = createFileRoute("/_app/historial")({
@@ -35,7 +36,7 @@ function HistorialPage() {
             const surplus = periodSurplus(period);
             const previous = closedPeriods[index + 1];
             const previousExpenses = previous ? periodExpenses({ ...previous, categories: previous.categories ?? [] }) : 0;
-            const change = Math.round((expenses - previousExpenses) * 1000) / 1000;
+            const change = subtractMoney(expenses, previousExpenses);
 
             return (
               <article key={period.id} className="card min-w-0 p-5">
@@ -51,10 +52,11 @@ function HistorialPage() {
                   <div><dt className="text-muted text-xs">Pago recibido</dt><dd className="font-medium"><MoneyAmount value={period.income || 0} /></dd></div>
                   {Boolean(period.openingBalance) && <div><dt className="text-muted text-xs">Recibido del cierre anterior</dt><dd><MoneyAmount value={period.openingBalance!} /></dd></div>}
                   {period.carriedOut !== undefined && <div><dt className="text-muted text-xs">Saldo trasladado</dt><dd><MoneyAmount value={period.carriedOut} /></dd></div>}
-                  <div><dt className="text-muted text-xs">Gastos</dt><dd className="font-medium"><MoneyAmount value={expenses} outflow /></dd></div>
-                  <div><dt className="text-muted text-xs">Día a día</dt><dd className="font-medium"><MoneyAmount value={roleAmount(period, "life")} outflow /></dd></div>
+                  <div><dt className="text-muted text-xs">Gastos presupuestados</dt><dd className="font-medium"><MoneyAmount value={expenses} outflow /></dd></div>
+                  <div><dt className="text-muted text-xs">Presupuesto en rubros de ahorro</dt><dd className="font-medium"><MoneyAmount value={roleAmount(period, "life")} /></dd></div>
+                  {currentSundayReserve(period) > 0 && <div><dt className="text-muted text-xs">Reserva dominical al cierre</dt><dd><MoneyAmount value={currentSundayReserve(period)} /></dd></div>}
                   <div><dt className="text-muted text-xs">Apartado para ahorro</dt><dd className="font-medium"><MoneyAmount value={period.setAside || 0} /></dd></div>
-                  <div><dt className="text-muted text-xs">Libre</dt><dd className="font-medium"><MoneyAmount value={surplus} /></dd></div>
+                  <div><dt className="text-muted text-xs">Margen libre presupuestado</dt><dd className="font-medium"><MoneyAmount value={surplus} /></dd></div>
                 </dl>
 
                 {previous && <p className="daily-note mt-3 text-sm">

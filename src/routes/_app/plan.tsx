@@ -1,3 +1,4 @@
+import { addMoney, multiplyMoney, percent } from "@/lib/money";
 import { MoneyAmount } from "@/components/ui";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -10,7 +11,7 @@ import {
   periodFunds,
   periodSurplus,
   roleAmount,
-  savingsRate,
+  currentSundayReserve,
 } from "@/lib/finance";
 import { useFinance } from "@/lib/store";
 
@@ -35,17 +36,18 @@ function PlanPage() {
   const income = periodFunds(period);
   const expenses = periodExpenses(period);
   const surplus = periodSurplus(period);
-  const needs = roleAmount(period, "need") + roleAmount(period, "debt");
-  const life = roleAmount(period, "life");
-  const save = Math.max(0, surplus);
-  const pct = (amount: number) => (income > 0 ? (amount / income) * 100 : 0);
+  const needs = expenses;
+  const reserve = currentSundayReserve(period);
+  const save = addMoney(roleAmount(period, "life"), period.setAside);
+  const pct = (amount: number) => percent(amount, income);
   const month = monthExpenseEstimate(period, periods);
   const insights = buildInsights(period, periods, goals);
   const maxCut = expenses;
-  const imagined = surplus + Math.min(cut, maxCut);
-  const imaginedRate = income > 0 ? Math.round((imagined / income) * 100) : 0;
-  const yearAll = Math.max(0, surplus) * 24;
-  const yearPlan = period.setAside * 24;
+  const appliedCut = Math.min(cut, maxCut);
+  const imagined = addMoney(surplus, appliedCut);
+  const imaginedRate = Math.round(percent(imagined, income));
+  const yearAll = multiplyMoney(addMoney(save, Math.max(0, surplus)), 24);
+  const yearPlan = multiplyMoney(save, 24);
 
   return (
     <div className="plan-page">
@@ -66,8 +68,8 @@ function PlanPage() {
           <p className="text-xs text-muted">En 24 quincenas</p>
           <p className="mt-2 font-display text-3xl tabular-nums text-good"><MoneyAmount value={yearAll} /></p>
           <p className="mt-2 text-sm text-pretty text-muted">
-            {period.setAside > 0
-              ? <>Si solo cumplís el plan de <MoneyAmount value={period.setAside} />, serían <MoneyAmount value={yearPlan} />.</>
+            {save > 0
+              ? <>Si solo cumplís el plan de <MoneyAmount value={save} />, serían <MoneyAmount value={yearPlan} />.</>
               : "Si apartás todo el margen de esta quincena, cada pago."}
           </p>
         </article>
@@ -83,8 +85,8 @@ function PlanPage() {
         ) : (
           <div className="mt-4 flex flex-col gap-4">
             <Meter label="Necesidades y compromisos" amount={needs} value={pct(needs)} target={50} />
-            <Meter label="Día a día" amount={life} value={pct(life)} target={30} />
-            <Meter label="Ahorro" amount={save} value={pct(save)} target={20} good />
+            {reserve > 0 && <p>Reserva dominical · <MoneyAmount value={reserve} /></p>}
+            <Meter label="Ahorro presupuestado" amount={save} value={pct(save)} target={20} good />
           </div>
         )}
       </section>
@@ -92,7 +94,7 @@ function PlanPage() {
       <section className="card mt-4 p-4">
         <h2 className="font-display text-2xl">Si gastás menos</h2>
         <p className="mt-1 text-sm text-muted">
-          Un recorte imaginario de <MoneyAmount value={cut} />. No cambia tus rubros: solo muestra el margen.
+          Un recorte imaginario de <MoneyAmount value={appliedCut} />. No cambia tus rubros: solo muestra el margen.
         </p>
         <input
           type="range"
@@ -106,7 +108,7 @@ function PlanPage() {
           onChange={(event) => setCut(Number(event.target.value))}
         />
         <p className="text-sm">
-          Te quedarían <MoneyAmount value={imagined} /> · {imaginedRate}% de ahorro.
+          Te quedarían <MoneyAmount value={imagined} /> · {imaginedRate}% de margen libre.
         </p>
       </section>
 

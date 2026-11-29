@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { playFeedback } from "@/lib/feedback";
 import { cn } from "@/lib/cn";
-import { formatMoney, formatPlain, parseMoney } from "@/lib/finance";
+import { formatMoney, formatPlain, readAmount } from "@/lib/money";
 
 const buttonStyles = cva(
   "material-button inline-flex min-h-11 max-w-full whitespace-normal py-2 text-center items-center justify-center gap-2 rounded-full px-5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40",
@@ -108,22 +108,22 @@ export function MoneyField({
         aria-label={label}
         className={cn(
           "w-full min-w-0 bg-transparent text-right tabular-nums outline-none",
-          moneyColor(draft === null ? value : parseMoney(draft), outflow),
+          moneyColor(draft === null ? value : readAmount(draft) ?? value, outflow),
           size === "lg" ? "text-2xl font-medium" : "text-base",
         )}
         value={shown}
         onFocus={(event) => event.currentTarget.select()}
         onChange={(event) => {
-          const raw = event.target.value.trim().replace(/^C\$\s*/i, "");
-          const normalized = /^\d{1,3}(,\d{3})+\.\d*$/.test(raw)
-            ? raw.replaceAll(",", "")
-            : raw.replace(",", ".");
-          if (!/^\d*(\.\d{0,3})?$/.test(normalized)) return;
-          setDraft(normalized);
-          if (!commitOnBlur) onChange(parseMoney(normalized));
+          const raw = event.target.value;
+          const parsed = readAmount(raw);
+          if (raw !== "" && parsed === null && !/^(?:\d+[.,]|[.,])$/.test(raw)) return;
+          setDraft(raw);
+          if (!commitOnBlur && parsed !== null) onChange(parsed);
+          if (!commitOnBlur && raw === "") onChange(0);
         }}
         onBlur={() => {
-          if (commitOnBlur && draft !== null) onChange(parseMoney(draft));
+          const parsed = draft === null ? null : readAmount(draft);
+          if (commitOnBlur && parsed !== null) onChange(parsed);
           setDraft(null);
         }}
       />

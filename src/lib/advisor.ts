@@ -1,7 +1,8 @@
+import { addMoney, sumMoney, spendingAdvice, savingsTotals, reconciliationAdjustment } from "./money.ts";
+import { spendableSurplus } from "./daily.ts";
 import { currentSundayReserve, budgetItems, splitPayment, categoryPaidAmount, roleAmount, deferredPaymentsTotal, type Role, type Goal, type Period } from './finance.ts';
 
-export function advisorContext(period: Period | undefined, goals: Goal[], tarjeta: string | null = null) {
-  const money = (n: number | undefined) => Number.isFinite(n) ? Math.max(0, n!) : 0;
+export function advisorContext(period: Period | undefined, goals: Goal[], tarjeta: string | null = null, periods = period ? [period] : []) {
   const sum = (role: Role) => period ? roleAmount(period, role) : 0;
   // Read the editable payment rows, not a stale card snapshot or category total.
   const isCardPayment = (name: string) => {
@@ -13,27 +14,25 @@ export function advisorContext(period: Period | undefined, goals: Goal[], tarjet
     .map(({ item, pending }) => ({ nombre: item.name, categoria: category.name, monto: pending,
       incluidoEnPresupuesto: categoryPaidAmount(category) === 0 }))) ?? [];
   const deudaTarjetaManual = pagosTarjeta.length ? {
-    monto: pagosTarjeta.reduce((total, item) => total + item.monto, 0),
+    monto: sumMoney(pagosTarjeta.map(i => i.monto)),
     moneda: 'NIO' as const,
     fuente: 'Pago a tarjeta de crédito de la quincena abierta' as const,
     partidas: pagosTarjeta,
   } : null;
-  const ingreso = money(period?.income);
+  const ingreso = period?.income ?? 0;
   const gastos = sum('need');
   const compromisos = sum('debt');
-  const ahorroAsignado = sum('life') + money(period?.setAside);
-  const saldoAnterior = money(period?.openingBalance);
+  const ahorroAsignado = addMoney(sum('life'), period?.setAside ?? 0);
+  const saldoAnterior = period?.openingBalance ?? 0;
   const reservaDominical = period ? currentSundayReserve(period) : 0;
-  const libre = ingreso + saldoAnterior - gastos - compromisos - ahorroAsignado - reservaDominical;
-  const disponible = Math.max(0, libre);
-  const ahorroSugerido = Math.min(disponible, Math.floor(ingreso * .1));
-  const reservaSugerida = Math.floor((disponible - ahorroSugerido) * .8);
+  const ajusteConteo = period ? Math.min(0, reconciliationAdjustment(period)) : 0;
+  const libre = period ? spendableSurplus(period, reservaDominical) : 0;
   return {
-    hayQuincena: Boolean(period), ingreso, saldoAnterior, reservaDominical, gastos, compromisos, ahorroAsignado, libre,
-    ahorroSugerido, reservaSugerida, gustosSugeridos: disponible - ahorroSugerido - reservaSugerida,
-    ahorro: goals.reduce((s, g) => s + money(g.saved), 0),
-    metas: goals.map(g => ({ nombre: g.name, ahorrado: money(g.saved), objetivo: money(g.target) })),
-    rubros: period?.categories.map(c => ({ nombre: c.name, tipo: c.role, monto: budgetItems(c).reduce((total, item) => total + Number(item.amount), 0) })) ?? [],
+    hayQuincena: Boolean(period), ingreso, saldoAnterior, reservaDominical, gastos, compromisos, ahorroAsignado, ajusteConteo, libre,
+    ...spendingAdvice(ingreso, libre),
+    ahorro: savingsTotals(periods, goals).total,
+    metas: goals.map(g => ({ nombre: g.name, ahorrado: g.saved, objetivo: g.target })),
+    rubros: period?.categories.map(c => ({ nombre: c.name, tipo: c.role, monto: sumMoney(budgetItems(c).map(i => i.amount)) })) ?? [],
     pendienteParaOtraQuincena: period ? deferredPaymentsTotal(period) : 0,
     inicio: period?.start ?? null, fin: period?.end ?? null,
     tarjeta, deudaTarjetaManual,

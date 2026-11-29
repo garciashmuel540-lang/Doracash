@@ -1,9 +1,11 @@
+import { addMoney, subtractMoney, validAmount, cents, floorShare, INPUT_LIMIT } from "./money.ts";
+import { readSnapshot } from "./snapshot.ts";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import {
-  clampMoney,
+  currentSundayReserve, normalizePlan,
   categoryTotal,
-  estimatedBankBalance,
+
   categoryPaidAmount,
   categoryPendingAmount,
   categoriesForNextPeriod,
@@ -11,7 +13,7 @@ import {
   nextQuincena,
   previousClosed,
   currentQuincena,
-  periodSurplus,
+
   type Category,
   openPeriod,
   uid,
@@ -25,12 +27,13 @@ import {
   type Period,
   type Role,
 } from "./finance.ts";
-import { balanceFlow, currentBalances, updateCategoryChecks, updatePaycheckChecks, updateTransferChecks, worsensOverdraft, depositToReview, hasComparison, repeatedCharges, rounded, todayInManagua, validDailyFields, validDate, type Balances, type Movement } from "./daily.ts";
+import { balanceFlow, currentBalances, totalBalance, inPeriod, savingsCapacity, updateCategoryChecks, updatePaycheckChecks, updateTransferChecks, worsensOverdraft, depositToReview, hasComparison, repeatedCharges, todayInManagua, validDate, type Balances, type Movement } from "./daily.ts";
 
 type Undo = () => boolean;
 
 type ExpenseInput = { name: string; amount: number; date: string; location: MoneyLocation; categoryId?: string };
 type Store = {
+  backupNeedsReview: boolean;
   recordExpense: (periodId: string, entry: ExpenseInput, allowDuplicate: boolean) => "duplicate" | "invalid" | Movement;
   editMovement: (periodId: string, original: Movement, edit: Pick<Movement, "name" | "amount" | "date"> & { location?: MoneyLocation }) => string | null;
   setSundayPlan: (periodId: string, plan: NonNullable<Period["sundays"]>) => void;
@@ -48,11 +51,11 @@ type Store = {
   intent: "apartar" | null;
   setTheme: (theme: Data["theme"]) => void;
   savePaycheck: (periodId: string, amount: number, receivedOn?: string) => boolean;
-  setItemAmount: (itemId: string, amount: number) => void;
+  setItemAmount: (itemId: string, amount: number) => boolean;
   setItemRole: (itemId: string, role: Role) => void;
   renameItem: (itemId: string, name: string) => void;
-  addItem: (categoryId: string, name: string, amount: number) => void;
-  removeItem: (itemId: string) => void;
+  addItem: (categoryId: string, name: string, amount: number) => boolean;
+  removeItem: (itemId: string) => boolean;
   addCategory: (name: string, role: Role) => string | null;
   renameCategory: (categoryId: string, name: string) => void;
   setCategoryNote: (categoryId: string, note: string) => void;
@@ -73,22 +76,12 @@ type Store = {
   dismissIntro: () => void;
   requestApartar: () => void;
   clearIntent: () => void;
-  importFinance: (data: any) => void;
+  importFinance: (data: unknown) => boolean;
   reset: () => void;
 };
 
 function mapOpen(state: Store, updater: (period: Period) => Period): Partial<Store> {
-  return {
-    periods: state.periods.map((period) => (period.status === "open" ? updater(period) : period)).map(p => {
-        if (p.status === "open" && (isNaN(new Date(p.start).getTime()) || isNaN(new Date(p.end).getTime()))) {
-          const hoy = new Date();
-          const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() > 15 ? 16 : 1);
-          const fin = new Date(inicio); fin.setDate(inicio.getDate() + 14);
-          return { ...p, start: inicio.toISOString(), end: fin.toISOString() };
-        }
-        return p;
-      }),
-  };
+  return { periods: state.periods.map(period => period.status === "open" ? updater(period) : period) };
 }
 
 function withItems(period: Period, itemId: string, updater: (item: LineItem) => LineItem): Period {
@@ -106,10 +99,10 @@ function returnContribution(period: Period, goalId: string, decrease: number): P
   const linked = contributions.find((entry) => entry.goalId === goalId);
   if (!linked || decrease <= 0) return period;
   const returned = Math.min(decrease, linked.amount, period.setAside || 0);
-  const remaining = clampMoney(linked.amount - returned);
+  const remaining = subtractMoney(linked.amount, returned);
   return {
     ...period,
-    setAside: clampMoney(period.setAside - returned),
+    setAside: subtractMoney(period.setAside, returned),
     contributions: contributions.flatMap((entry) =>
       entry.goalId !== goalId ? [entry] : remaining > 0 ? [{ ...entry, amount: remaining }] : [],
     ),
@@ -124,10 +117,33 @@ const initialState: Pick<Store, "periods" | "goals" | "theme" | "introDismissed"
   intent: null,
 };
 
+// Keep an unreadable backup available for export until the user explicitly restores one.
+let protectedBackup = false;
+function persistedFields({ periods, goals, theme, introDismissed }: Store) {
+  return { periods, goals, theme, introDismissed };
+}
+const storage = createJSONStorage<ReturnType<typeof persistedFields>>(() => {
+  const device = window.localStorage;
+  return {
+    getItem(key) {
+      const raw = device.getItem(key);
+      if (raw === null) { protectedBackup = false; return null; }
+      try {
+        const envelope = JSON.parse(raw);
+        if (envelope?.state && (envelope.version ?? 0) === 0) return raw;
+      } catch { /* Keep original bytes in storage for recovery. */ }
+      return JSON.stringify({ state: null, version: 0 });
+    },
+    setItem(key, value) { if (!protectedBackup) device.setItem(key, value); },
+    removeItem(key) { if (!protectedBackup) device.removeItem(key); },
+  };
+});
+
 export const useFinance = create<Store>()(
-  persist(
+  persist<Store, [], [], ReturnType<typeof persistedFields>>(
     (set, get) => ({
       ...initialState,
+      backupNeedsReview: false,
       dismissIntro: () => set({ introDismissed: true }),
       setTheme: (theme) => set({ theme }),
       requestApartar: () => set({ intent: "apartar" }),
@@ -136,11 +152,11 @@ export const useFinance = create<Store>()(
       savePaycheck: (periodId, amount, receivedOn) => {
         const state = get();
         const period = openPeriod(state);
-        if (period?.id !== periodId || !Number.isFinite(amount) || amount < 0 || amount > 100_000_000) return false;
+        if (period?.id !== periodId || !validAmount(amount)) return false;
         if (receivedOn && (!validDate(receivedOn) || receivedOn > todayInManagua())) return false;
         if (amount > 0 && !period.income && !receivedOn) return false;
-        set(mapOpen(state, current => ({ ...current, income: clampMoney(amount), incomeReceivedOn: amount > 0 ? receivedOn : undefined,
-          reconciliation: updatePaycheckChecks(current, clampMoney(amount), receivedOn) })));
+        set(mapOpen(state, current => ({ ...current, income: amount, incomeReceivedOn: amount > 0 ? receivedOn : undefined,
+          reconciliation: updatePaycheckChecks(current, amount, receivedOn) })));
         return true;
       },
       
@@ -157,16 +173,7 @@ export const useFinance = create<Store>()(
           }))
         ),
 
-      setItemAmount: (itemId, amount) =>
-        set((state) =>
-          mapOpen(state, (period) =>
-            withItems(period, itemId, (item) => {
-              const value = clampMoney(amount);
-              const grown = value > item.max ? Math.ceil((value * 1.25) / 100) * 100 : item.max;
-              return { ...item, amount: value, max: Math.max(grown, value, 100) };
-            })
-          )
-        ),
+      setItemAmount: (id, amount) => changeBudgetItem(id, amount),
 
       renameItem: (itemId, name) =>
         set((state) =>
@@ -175,34 +182,10 @@ export const useFinance = create<Store>()(
           )
         ),
 
-      addItem: (categoryId, name, amount) =>
-        set((state) =>
-          mapOpen(state, (period) => ({
-            ...period,
-            categories: period.categories.map((c) =>
-              c.id === categoryId
-                ? {
-                    ...c,
-                    items: [
-                      ...c.items,
-                      { id: uid("item"), name: name.trim(), amount: clampMoney(amount), max: Math.max(clampMoney(amount), 100) },
-                    ],
-                  }
-                : c
-            ),
-          }))
-        ),
-
-      removeItem: (itemId) =>
-        set((state) =>
-          mapOpen(state, (period) => ({
-            ...period,
-            categories: period.categories.map((c) => ({
-              ...c,
-              items: c.items.filter((item) => item.id !== itemId),
-            })),
-          }))
-        ),
+      addItem: (id, name, amount) => validAmount(amount) && changeBudget(id, c => [...c.items, {
+        id: uid("item"), name: name.trim(), amount, max: Math.max(amount, 100),
+      }]),
+      removeItem: id => changeBudgetItem(id, null),
 
       addCategory: (name, role) => {
         const trimmed = name.trim().slice(0, 30);
@@ -255,17 +238,17 @@ export const useFinance = create<Store>()(
       recordExpense: (periodId, input, allowDuplicate) => {
         const state = get();
         const period = openPeriod(state);
-        const amount = clampMoney(input.amount);
+        const amount = input.amount;
         const name = input.name.trim();
-        if (period?.id !== periodId || !name || name.length > 40 || amount <= 0 || !validDate(input.date) ||
-            input.date < period.start.slice(0, 10) || input.date > period.end.slice(0, 10) || input.date > todayInManagua()) return "invalid";
+        if (period?.id !== periodId || !name || name.length > 40 || !validAmount(amount) || amount <= 0 || !["cash", "account"].includes(input.location) || !inPeriod(input.date, period) ||
+            input.date > todayInManagua()) return "invalid";
         const movements = period.movements ?? [];
         if (!allowDuplicate && repeatedCharges(movements, name, amount, input.date).length) return "duplicate";
         const target = input.categoryId ? period.categories.find(c => c.id === input.categoryId) : undefined;
         if (input.categoryId && (!target || amount > categoryPendingAmount(target) || input.location !== (target.moneyLocation ?? "account"))) return "invalid";
         const categoryId = target?.id ?? uid("cat");
         const before = target ? categoryPaidAmount(target) : 0;
-        const after = rounded(before + amount);
+        const after = addMoney(before, amount);
         const movement: Movement = { id: uid("mov"), name, amount, date: input.date, location: input.location,
           kind: target ? "payment" : "expense", categoryId, before, after };
         const categories: Category[] = target
@@ -283,8 +266,8 @@ export const useFinance = create<Store>()(
         const index = entries.indexOf(original);
         if (!period || period.id !== periodId || index < 0) return "El registro cambió. Volvé a abrirlo.";
         const name = edit.name.trim();
-        const amount = rounded(edit.amount);
-        if (!name || name.length > 40 || !Number.isFinite(amount) || !amount || Math.abs(amount) > 100_000_000 ||
+        const amount = edit.amount;
+        if (!name || name.length > 40 || !validAmount(amount, true) || !amount ||
             Math.sign(amount) !== Math.sign(original.amount)) return "Revisá el concepto y el monto.";
         if (!validDate(edit.date) || (edit.date !== original.date && (edit.date < period.start.slice(0, 10) ||
             edit.date > period.end.slice(0, 10) || edit.date > todayInManagua()))) return "Elegí una fecha dentro de la quincena.";
@@ -309,7 +292,7 @@ export const useFinance = create<Store>()(
             if (m.categoryId !== category.id) continue;
             if (m.kind !== "payment" || m.before !== previous || m.after === undefined) return "Revisá los abonos posteriores de este rubro.";
             previous = m.after;
-            const next = rounded(corrected + m.amount);
+            const next = addMoney(corrected, m.amount);
             if (next < 0 || next > total) return "Con ese cambio los abonos quedarían fuera del monto del rubro.";
             movements[i] = { ...m, before: corrected, after: next };
             corrected = next;
@@ -335,10 +318,10 @@ export const useFinance = create<Store>()(
         const state = get();
         const period = openPeriod(state);
         if (period?.id !== periodId || (from !== "cash" && from !== "account") ||
-            !Number.isFinite(amount) || amount <= 0 || amount !== clampMoney(amount) ||
+            !inPeriod(todayInManagua(), period) || !validAmount(amount) || amount <= 0 ||
             amount > currentBalances(period)[from]) return null;
         const movement: Movement = { id: uid("mov"), kind: "transfer", date: todayInManagua(),
-          name: from === "account" ? "Retiro de efectivo" : "Depósito a cuenta", location: from, amount: clampMoney(amount) };
+          name: from === "account" ? "Retiro de efectivo" : "Depósito a cuenta", location: from, amount };
         set(mapOpen(state, p => ({ ...p, movements: [...(p.movements ?? []), movement] })));
         return movement;
       },
@@ -353,7 +336,7 @@ export const useFinance = create<Store>()(
       checkBalances: (periodId, counted, edit) => {
         const state = get();
         const period = openPeriod(state);
-        if (period?.id !== periodId || !Number.isFinite(counted.account) || !Number.isFinite(counted.cash) || counted.cash < 0) return false;
+        if (period?.id !== periodId || !validAmount(counted.account, true) || !validAmount(counted.cash)) return false;
         const record = period.reconciliation;
         if (edit) {
           if (!record) return false;
@@ -393,8 +376,8 @@ export const useFinance = create<Store>()(
       },
 
       setSundayPlan: (periodId, plan) => set(state => {
-        if (openPeriod(state)?.id !== periodId) return state;
-        return mapOpen(state, p => ({ ...p, sundays: { fare: clampMoney(plan.fare), food: clampMoney(plan.food),
+        if (openPeriod(state)?.id !== periodId || !validAmount(plan.fare) || !validAmount(plan.food)) return state;
+        return mapOpen(state, p => ({ ...p, sundays: { fare: plan.fare, food: plan.food,
           excluded: [...new Set(plan.excluded.filter(validDate))] } }));
       }),
 
@@ -462,13 +445,14 @@ export const useFinance = create<Store>()(
         const state = get();
         const period = openPeriod(state);
         const category = period?.categories.find(c => c.id === categoryId);
-        if (!period || !category) return null;
+        if (!period || !category || !inPeriod(todayInManagua(), period)) return null;
         const total = categoryTotal(category);
         const before = categoryPaidAmount(category);
-        const after = payment === "full" ? total : Math.min(total, clampMoney(payment));
+        if (payment !== "full" && (!validAmount(payment) || payment > total)) return null;
+        const after = payment === "full" ? total : payment;
         if (before === after) return null;
         const m: Movement = { id: uid("mov"), kind: "payment", date: todayInManagua(), name: category.name,
-          categoryId, before, after, amount: rounded(after - before), location: category.moneyLocation ?? "account" };
+          categoryId, before, after, amount: subtractMoney(after, before), location: category.moneyLocation ?? "account" };
         set(mapOpen(state, p => ({ ...p, movements: [...(p.movements ?? []), m],
           categories: p.categories.map(c => c === category ? { ...c, paidAmount: after, paid: total > 0 && after === total } : c) })));
         return () => get().undoMovement(period.id, m.id);
@@ -490,20 +474,23 @@ export const useFinance = create<Store>()(
 
       savePlan: (setAside, contributions) =>
         set((state) => {
-          const goals = state.goals.map((g) => {
-            const contribution = contributions.find((c) => c.goalId === g.id);
-            return contribution ? { ...g, saved: g.saved + contribution.amount } : g;
+          const period = openPeriod(state);
+          if (!period || !validAmount(setAside) || !contributions.every(c => validAmount(c.amount)) ||
+              new Set(contributions.map(c => c.goalId)).size !== contributions.length) return state;
+          const plan = normalizePlan(setAside, contributions, addMoney(savingsCapacity(period), period.setAside), new Set(state.goals.map(g => g.id)));
+          const goals = state.goals.map(g => {
+            const previous = period.contributions.find(c => c.goalId === g.id)?.amount ?? 0;
+            const next = plan.contributions.find(c => c.goalId === g.id)?.amount ?? 0;
+            return { ...g, saved: addMoney(g.saved, next, -previous) };
           });
-          return {
-            goals,
-            ...mapOpen(state, (period) => ({ ...period, setAside })),
-          };
+          if (goals.some(g => !validAmount(g.saved))) return state;
+          return { goals, ...mapOpen(state, p => ({ ...p, ...plan })) };
         }),
 
-      addGoal: (input) =>
-        set((state) => ({
-          goals: [...state.goals, { id: uid("goal"), name: input.name, target: input.target, saved: input.saved, kind: input.kind }],
-        })),
+      addGoal: input => {
+        if (!input.name.trim() || !validAmount(input.target) || input.target <= 0 || !validAmount(input.saved)) return;
+        set(state => ({ goals: [...state.goals, { ...input, id: uid("goal") }] }));
+      },
 
       removeGoal: (id) =>
         set((state) => ({
@@ -512,38 +499,38 @@ export const useFinance = create<Store>()(
         })),
 
       updateGoal: (id, patch) =>
-        set((state) => ({
-          goals: state.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+        set((state) => (patch.saved !== undefined && !validAmount(patch.saved)) ||
+          (patch.target !== undefined && (!validAmount(patch.target) || patch.target <= 0)) ? state : ({
+          goals: state.goals.map((g) => (g.id === id ? { ...g, ...patch, id: g.id } : g)),
           ...(patch.saved === undefined ? {} : mapOpen(state, (period) =>
-            returnContribution(period, id, clampMoney(
-              (state.goals.find((goal) => goal.id === id)?.saved ?? 0) - (patch.saved ?? 0),
-            )),
+            returnContribution(period, id, subtractMoney(state.goals.find(goal => goal.id === id)?.saved ?? 0, patch.saved ?? 0)),
           )),
         })),
 
       addToGoal: (id, amount) =>
         set((state) => ({
-          goals: state.goals.map((g) => (g.id === id ? { ...g, saved: g.saved + amount } : g)),
+          goals: state.goals.map((g) => (g.id === id && validAmount(amount) && amount > 0 && validAmount(addMoney(g.saved, amount)) ? { ...g, saved: addMoney(g.saved, amount) } : g)),
         })),
 
       transferToSavings: (name, amount) => {
         const state = get();
         const period = openPeriod(state);
-        const value = clampMoney(amount);
-        if (!period || value <= 0 || value > periodSurplus(period)) return null;
+        const value = amount;
+        if (!period || !validAmount(value) || value <= 0 || value > savingsCapacity(period)) return null;
         const existing = state.goals.find((goal) => goal.name === name);
+        if (!validAmount(addMoney(existing?.saved ?? 0, value)) || !validAmount(addMoney(period.setAside, value))) return null;
         const goalId = existing?.id ?? uid("goal");
         const contributions = period.contributions ?? [];
         const linked = contributions.find((entry) => entry.goalId === goalId);
         set({
           goals: existing
-            ? state.goals.map((goal) => goal.id === goalId ? { ...goal, saved: clampMoney(goal.saved + value) } : goal)
+            ? state.goals.map((goal) => goal.id === goalId ? { ...goal, saved: addMoney(goal.saved, value) } : goal)
             : [...state.goals, { id: goalId, name, target: 999999, saved: value, kind: "custom" }],
           periods: state.periods.map((entry) => entry.id === period.id ? {
             ...entry,
-            setAside: clampMoney((entry.setAside || 0) + value),
+            setAside: addMoney(entry.setAside, value),
             contributions: linked
-              ? contributions.map((item) => item === linked ? { ...item, amount: clampMoney(item.amount + value) } : item)
+              ? contributions.map((item) => item === linked ? { ...item, amount: addMoney(item.amount, value) } : item)
               : [...contributions, { goalId, amount: value }],
           } : entry),
         });
@@ -568,28 +555,31 @@ export const useFinance = create<Store>()(
       recoverUnlinkedSavings: (amount) => {
         const state = get();
         const period = openPeriod(state);
-        const value = clampMoney(amount);
-        if (!period || value <= 0 || value > unlinkedSavings(period)) return false;
+        const value = amount;
+        if (!period || !validAmount(value) || value <= 0 || value > unlinkedSavings(period)) return false;
         set({
           periods: state.periods.map((entry) => entry.id === period.id
-            ? { ...entry, setAside: clampMoney(entry.setAside - value) }
+            ? { ...entry, setAside: subtractMoney(entry.setAside, value) }
             : entry),
         });
         return true;
       },
 
-      closePeriod: () => set((state) => ({ periods: state.periods.map((p) => (p.status === "open" ? { ...p, status: "closed" } : p)) })),
+      closePeriod: () => set((state) => ({ periods: state.periods.map((p) => (p.status === "open" ? { ...p, closingSundayReserve: currentSundayReserve(p), closedAt: new Date().toISOString(), status: "closed" } : p)) })),
 
       openNext: (copyRecurring = true, archiveOpen = false, completedPeriodId, carry = 0) => {
         set((state) => {
           const active = openPeriod(state);
           if (active && !archiveOpen) return state;
           if (completedPeriodId && (!active || active.id !== completedPeriodId || !allPaymentsComplete(active))) return state;
-          if (!Number.isFinite(carry) || carry < 0 || carry > (active ? Math.max(0, estimatedBankBalance(active)) : 0)) return state;
+          const balances = active ? currentBalances(active) : { cash: 0, account: 0 };
+          const total = totalBalance(balances);
+          if (!validAmount(carry) || carry > Math.max(0, total)) return state;
+          const openingCash = carry ? floorShare(balances.cash, cents(carry), cents(total)) : 0;
           const current = currentQuincena();
           const lastClosed = active ?? previousClosed(state.periods);
           const periods = state.periods.map((period) => period.id === active?.id
-            ? { ...period, status: "closed" as const, carriedOut: carry, closedAt: new Date().toISOString() }
+            ? { ...period, status: "closed" as const, carriedOut: carry, closingSundayReserve: currentSundayReserve(period), closedAt: new Date().toISOString() }
             : period);
           const range = lastClosed && current.start <= lastClosed.end ? nextQuincena(lastClosed.end) : current;
           const defaultCategories: Category[] = lastClosed
@@ -609,7 +599,7 @@ export const useFinance = create<Store>()(
                 start: range.start,
                 end: range.end,
                 income: 0,
-                openingBalance: carry,
+                openingBalance: carry, openingCash,
                 sundays: lastClosed?.sundays ? { ...lastClosed.sundays, excluded: [] } : undefined,
                 categories: defaultCategories,
                 status: 'open',
@@ -621,55 +611,47 @@ export const useFinance = create<Store>()(
         });
       },
 
-      importFinance: (data: any) => set({ periods: data.periods, goals: data.goals, theme: data.theme }),
-      reset: () => set(initialState),
+      importFinance: data => importFinance(data),
+      reset: () => { protectedBackup = false; set({ ...initialState, backupNeedsReview: false }); },
     }),
-    { name: "finanzas-store" }
+    {
+      name: "finanzas-store", storage, partialize: persistedFields,
+      merge: (raw, state) => {
+        if (raw === undefined) return state;
+        const snapshot = readSnapshot(raw);
+        protectedBackup = !snapshot;
+        return snapshot ? { ...state, ...snapshot, backupNeedsReview: false } : { ...state, backupNeedsReview: true };
+      },
+    }
   )
 );
 
-export function sanitizeData(data: any): boolean {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
-  if (!Array.isArray(data.periods) || !Array.isArray(data.goals)) return false;
-  if (data.theme !== "dark" && data.theme !== "light") return false;
-
-  const validPeriods = data.periods.every((period: any) =>
-    period &&
-    typeof period.id === "string" &&
-    typeof period.start === "string" &&
-    typeof period.end === "string" &&
-    Number.isFinite(Number(period.income)) &&
-    validDailyFields(period) &&
-    Array.isArray(period.categories) &&
-    period.categories.every((category: any) =>
-      category &&
-      typeof category.id === "string" &&
-      (category.note === undefined || typeof category.note === "string") &&
-      Array.isArray(category.items) &&
-      category.items.every((item: any) =>
-        item &&
-        typeof item.id === "string" &&
-        typeof item.name === "string" &&
-        Number.isFinite(Number(item.amount))
-      )
-    )
-  );
-
-  const validGoals = data.goals.every((goal: any) =>
-    goal &&
-    typeof goal.id === "string" &&
-    typeof goal.name === "string" &&
-    Number.isFinite(Number(goal.target)) &&
-    Number.isFinite(Number(goal.saved))
-  );
-
-  return validPeriods && validGoals;
+function changeBudget(id: string, update: (category: Category) => LineItem[]): boolean {
+  const state = useFinance.getState();
+  const p = openPeriod(state);
+  const c = p?.categories.find(c => c.id === id);
+  if (!p || !c || p.movements?.some(m => m.kind === "expense" && m.categoryId === id)) return false;
+  const paid = categoryPaidAmount(c);
+  const next = { ...c, items: update(c), paidAmount: paid };
+  const total = categoryTotal(next);
+  if (total < paid || total > INPUT_LIMIT) return false;
+  next.paid = paid > 0 && paid === total;
+  useFinance.setState(mapOpen(state, p => ({ ...p, categories: p.categories.map(old => old === c ? next : old) })));
+  return true;
+}
+function changeBudgetItem(id: string, amount: number | null): boolean {
+  const c = openPeriod(useFinance.getState())?.categories.find(c => c.items.some(i => i.id === id));
+  if (!c || (amount !== null && !validAmount(amount))) return false;
+  return changeBudget(c.id, c => c.items.flatMap(i => i.id !== id ? [i] : amount === null ? [] : [{
+    ...i, amount, max: Math.max(i.max, amount, 100),
+  }]));
 }
 
-export function importFinance(data: any) {
-  useFinance.setState({ 
-    periods: data.periods, 
-    goals: data.goals, 
-    theme: data.theme 
-  });
+export const sanitizeData = (data: unknown) => readSnapshot(data) !== null;
+export function importFinance(data: unknown): boolean {
+  const snapshot = readSnapshot(data);
+  if (!snapshot) return false;
+  protectedBackup = false;
+  useFinance.setState({ ...snapshot, backupNeedsReview: false });
+  return true;
 }

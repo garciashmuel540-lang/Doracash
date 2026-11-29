@@ -1,3 +1,4 @@
+import { budgetMargin, spendingAdvice, sumMoney, addMoney } from "@/lib/money";
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { requestGemini } from '@/lib/gemini-request.server';
@@ -14,7 +15,7 @@ const inputSchema = z.object({
       partidas: z.array(z.object({ nombre: z.string().max(100), categoria: z.string().max(100), monto: amount, incluidoEnPresupuesto: z.boolean() })).min(1).max(100),
     }).nullable().optional(),
     tarjeta: z.string().trim().max(6000).nullable().optional(),
-    hayQuincena: z.boolean(), ingreso: amount, saldoAnterior: amount.optional(), reservaDominical: amount.optional(), gastos: amount, compromisos: amount, ahorroAsignado: amount,
+    hayQuincena: z.boolean(), ingreso: amount, saldoAnterior: amount.optional(), reservaDominical: amount.optional(), ajusteConteo: z.number().min(-1e12).max(0).optional(), gastos: amount, compromisos: amount, ahorroAsignado: amount,
     ahorro: amount, pendienteParaOtraQuincena: amount.optional(),
     metas: z.array(z.object({ nombre: z.string().max(100), ahorrado: amount, objetivo: amount })).max(100),
     rubros: z.array(z.object({ nombre: z.string().max(100), tipo: z.enum(['need', 'life', 'debt']), monto: amount })).max(100),
@@ -37,15 +38,13 @@ export const Route = createFileRoute('/api/chat-ia')({
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) return json({ ok: false, error: 'La conexión de IA aún no está configurada. Puedes consultar el cálculo local mientras tanto.' }, 503);
       // Recalcular las propuestas: el modelo no decide cuánto dinero existe.
-      const libre = contexto.ingreso + (contexto.saldoAnterior ?? 0) - contexto.gastos - contexto.compromisos - contexto.ahorroAsignado - (contexto.reservaDominical ?? 0);
-      const disponible = Math.max(0, libre);
-      const ahorroSugerido = Math.min(disponible, Math.floor(contexto.ingreso * .1));
-      const reservaSugerida = Math.floor((disponible - ahorroSugerido) * .8);
+      const libre = addMoney(budgetMargin(contexto.ingreso, contexto.saldoAnterior ?? 0, contexto.gastos,
+        contexto.compromisos, contexto.ahorroAsignado, contexto.reservaDominical ?? 0), contexto.ajusteConteo ?? 0);
       const deudaTarjetaManual = contexto.deudaTarjetaManual ? {
         ...contexto.deudaTarjetaManual,
-        monto: contexto.deudaTarjetaManual.partidas.reduce((total, item) => total + item.monto, 0),
+        monto: sumMoney(contexto.deudaTarjetaManual.partidas.map(i => i.monto)),
       } : null;
-      const datos = { ...contexto, deudaTarjetaManual, libre, ahorroSugerido, reservaSugerida, gustosSugeridos: disponible - ahorroSugerido - reservaSugerida, tarjeta: contexto.tarjeta || null, fechaConsulta: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Managua' }).format(new Date()) };
+      const datos = { ...contexto, deudaTarjetaManual, libre, ...spendingAdvice(contexto.ingreso, libre), tarjeta: contexto.tarjeta || null, fechaConsulta: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Managua' }).format(new Date()) };
       const response = await requestGemini(`https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, signal: AbortSignal.any([request.signal, AbortSignal.timeout(25000)]),
         body: JSON.stringify({

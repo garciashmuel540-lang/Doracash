@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { useFinance, sanitizeData } from "./store";
+import { useFinance } from "./store";
+import { readSnapshot } from "./snapshot";
 import { syncAction } from "./finance-sync";
 import type { Data } from "./finance";
 
@@ -13,8 +14,9 @@ export const cloud = typeof window !== "undefined" && url && key
 function localSnapshot(): Snapshot {
   const persisted = localStorage.getItem("finanzas-store");
   const data = persisted === null ? useFinance.getState() : JSON.parse(persisted).state;
-  if (!sanitizeData(data)) throw new Error("No se pudo verificar la copia local. Se conserva en este dispositivo.");
-  return { periods: data.periods, goals: data.goals, theme: data.theme, introDismissed: !!data.introDismissed };
+  const snapshot = readSnapshot(data);
+  if (!snapshot) throw new Error("No se pudo verificar la copia local. Se conserva en este dispositivo.");
+  return snapshot;
 }
 
 function canonical(data: unknown): string {
@@ -63,8 +65,8 @@ export function monitorFinance(userId: string, status: (message: string) => void
       const localText = canonical(local);
       const fingerprint = await digest(localText);
       const previous = localStorage.getItem(checkpoint);
-      const remote = row.datos;
-      if (remote && !sanitizeData(remote)) throw new Error("La copia de Supabase requiere revisión.");
+      const remote = row.datos && readSnapshot(row.datos);
+      if (row.datos && !remote) throw new Error("La copia de Supabase requiere revisión.");
       const remoteHash = remote ? await digest(canonical(remote)) : null;
       if (stopped) return;
       if (canonical(localSnapshot()) !== localText) { queued = true; return; }

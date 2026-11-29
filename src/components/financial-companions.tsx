@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown, MessageCircle, Send, Sparkles, X } from 'lucide-react';
 import { useFinance } from '@/lib/store';
-import { openPeriod } from '@/lib/finance';
+import { openPeriod, todayInManagua } from '@/lib/finance';
 import { advisorContext } from '@/lib/advisor';
 import { companionAdvice, claimAdvice } from '@/lib/companion-advice';
 import { CornerMascot } from './roaming-mascot';
@@ -18,7 +18,7 @@ export function FinancialCompanions() {
   const periods = useFinance(s => s.periods);
   const goals = useFinance(s => s.goals);
   const tarjeta = useCardContext();
-  const context = advisorContext(openPeriod({ periods }), goals, tarjeta || null);
+  const context = advisorContext(openPeriod({ periods }), goals, tarjeta || null, periods);
   const [cardDraft, setCardDraft] = useState('');
   const [cardStatus, setCardStatus] = useState('');
   useEffect(() => setCardDraft(tarjeta), [tarjeta]);
@@ -26,7 +26,7 @@ export function FinancialCompanions() {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const advice = companionAdvice(context);
-  const adviceKey = advice ? `${context.inicio}:${new Date().toDateString()}:${advice.kind}` : null;
+  const adviceKey = advice ? `${context.inicio}:${todayInManagua()}:${advice.kind}` : null;
   const showingNotice = !open && notice === adviceKey && advice !== null;
   const [character, setCharacter] = useState<Character>('doraemon');
   const [question, setQuestion] = useState('');

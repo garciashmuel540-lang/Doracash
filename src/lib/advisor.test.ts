@@ -1,3 +1,4 @@
+import { cents } from "./money.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advisorContext } from './advisor.ts';
@@ -30,7 +31,7 @@ test('déficit y ausencia de ingreso nunca autorizan ahorro ni gustitos', () => 
 test('reparto no excede el disponible ni con importes pequeños', () => {
   for (let ingreso = 0; ingreso < 100; ingreso++) {
     const result = advisorContext({ ...period, income: ingreso, categories: [], setAside: 0 }, []);
-    assert.equal(result.ahorroSugerido + result.reservaSugerida + result.gustosSugeridos, ingreso);
+    assert.equal(cents(result.ahorroSugerido) + cents(result.reservaSugerida) + cents(result.gustosSugeridos), cents(ingreso));
   }
 });
 

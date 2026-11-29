@@ -1,8 +1,9 @@
+import { subtractMoney } from "@/lib/money";
 import { useState } from "react";
 import { Calculator, GraduationCap } from "lucide-react";
 import { Button, Modal, MoneyField } from "./ui";
 import { periodFunds, formatMoney, type Period } from "@/lib/finance";
-import { dailyAllowance, forecast, rounded, todayInManagua } from "@/lib/daily";
+import { dailyAllowance, forecast, todayInManagua } from "@/lib/daily";
 import { useFinance } from "@/lib/store";
 import { feedbackToast as toast } from "@/lib/feedback-toast";
 
@@ -37,7 +38,7 @@ export function SpendingPlanner({ period }: { period: Period }) {
   const [price, setPrice] = useState(0);
   const { daily, days, available, sundays } = forecast(period, todayInManagua());
   const hasFunds = periodFunds(period) > 0;
-  const after = rounded(available - price);
+  const after = subtractMoney(available, price);
   const afterDaily = dailyAllowance(after, days);
   return <details className="card spending-tools" aria-label="Plan de gasto diario">
     <summary>Planificar mis gastos</summary>

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { currentSundayReserve, allPaymentsComplete, categoryPendingAmount, deferredPaymentsTotal, pendingMoneyLocations, periodExpenses, roleAmount, categoriesForNextPeriod, estimatedBankBalance, periodSurplus, type Period } from "./finance.ts";
-import { balanceFlow, currentBalances, depositToReview, duplicateIds, expectedBalances, forecast, parseExpense, repeatedCharges, todayInManagua, validDailyFields } from "./daily.ts";
+import { balanceFlow, currentBalances, depositToReview, duplicateIds, expectedBalances, forecast, parseExpense, repeatedCharges, todayInManagua } from "./daily.ts";
+import { validPeriodSnapshot as validDailyFields } from "./snapshot.ts";
 const records = new Map<string, string>();
 Object.defineProperty(globalThis, "window", { configurable: true, value: {
   localStorage: {
@@ -413,4 +414,51 @@ test("un depósito incorrecto posterior a un conteo nuevo del mismo día se iden
   assert.ok(depositToReview(current()));
   assert.ok(get().correctDepositToWithdrawal("test", m));
   assert.deepEqual(currentBalances(current()), { cash: 150, account: 850 });
+});
+
+test("guardar el mismo plan dos veces no duplica la meta", () => {
+  start();
+  useFinance.setState({ goals: [{id:"g",name:"Moto",kind:"custom",saved:25.01,target:100}] });
+  const save = (amount: number) => get().savePlan(amount,[{goalId:"g",amount}]);
+  save(50.22); save(50.22);
+  assert.equal(get().goals[0].saved,75.23);
+  assert.deepEqual(current().contributions,[{goalId:"g",amount:50.22}]);
+  save(15.13);
+  assert.equal(get().goals[0].saved,40.14);
+  assert.equal(currentBalances(current()).account,984.87);
+});
+
+test("el cierre respeta el conteo, preserva ambas fuentes y rechaza un traslado fuera de periodo", () => {
+  start();
+  get().checkBalances("test",{cash:200.25,account:599.75});
+  get().openNext(false,true,undefined,800.01);
+  assert.equal(get().periods.length,1);
+  get().openNext(false,true,undefined,800);
+  const next = get().periods[1];
+  assert.equal(next.income,0);
+  assert.deepEqual(currentBalances(next),{cash:200.25,account:599.75});
+  assert.equal(get().recordTransfer(next.id,"cash",10),null);
+});
+
+test("editar una partida preserva el importe abonado incluso con el formato heredado", () => {
+  const p = start();
+  useFinance.setState({periods:[{...p,categories:[{...p.categories[0],paid:true}]}]});
+  assert.equal(get().setItemAmount("i",120),false);
+  assert.equal(get().removeItem("i"),false);
+  assert.equal(get().setItemAmount("i",220),true);
+  assert.equal(categoryPendingAmount(current().categories[0]),20);
+  assert.equal(currentBalances(current()).account,800);
+});
+
+test("la copia local dañada se conserva hasta la restauración explícita", async () => {
+  const p = start();
+  const raw = JSON.stringify({state:{periods:[{...p,income:null}],goals:[],theme:"dark"},version:0});
+  records.set("finanzas-store",raw);
+  await useFinance.persist.rehydrate();
+  assert.ok(get().backupNeedsReview);
+  get().setTheme("light");
+  assert.equal(records.get("finanzas-store"),raw);
+  assert.ok(get().importFinance({periods:[p],goals:[],theme:"light"}));
+  assert.ok(!get().backupNeedsReview);
+  assert.notEqual(records.get("finanzas-store"),raw);
 });

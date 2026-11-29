@@ -1,3 +1,4 @@
+import { goalProgress, savingsTotals } from "@/lib/money";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Trash2, Plus } from "lucide-react";
@@ -5,7 +6,7 @@ import { PageHeader } from "@/components/shell";
 import { MoneyAmount, Button, Modal, MoneyField } from "@/components/ui";
 import { playFeedback } from "@/lib/feedback";
 import { useFinance } from "@/lib/store";
-import { roleAmount, unlinkedSavings } from "@/lib/finance";
+import { unlinkedSavings } from "@/lib/finance";
 
 export const Route = createFileRoute("/_app/ahorro")({
   component: AhorroPage,
@@ -29,15 +30,7 @@ function AhorroPage() {
 
   const unlinked = period ? unlinkedSavings(period) : 0;
 
-  // Sumamos el dinero de las cuentas de ahorro
-  const inAccounts = goals.reduce((acc, g) => acc + g.saved, 0);
-
-  // Sumamos los rubros de la quincena marcados como "Ahorro"
-  const savingsInPeriod = period
-    ? roleAmount(period, "life")
-    : 0;
-
-  const totalAhorrado = inAccounts + savingsInPeriod;
+  const { accounts: inAccounts, rubros: savingsInPeriod, unlinked: unlinkedTotal, total: totalAhorrado } = savingsTotals(periods, goals);
 
   return (
     <div className="savings-page">
@@ -55,9 +48,10 @@ function AhorroPage() {
             <span className="text-muted">En cuentas de ahorro:</span>
             <span className="font-medium"><MoneyAmount value={inAccounts} /></span>
           </p>
+          {unlinkedTotal > 0 && <p className="flex justify-between"><span>Apartado sin cuenta vinculada:</span><MoneyAmount value={unlinkedTotal} /></p>}
           {savingsInPeriod > 0 && (
             <p className="flex justify-between text-good">
-              <span>En rubros de esta quincena:</span>
+              <span>Abonos realizados en rubros de ahorro:</span>
               <span className="font-medium"><MoneyAmount value={savingsInPeriod} /></span>
             </p>
           )}
@@ -86,6 +80,9 @@ function AhorroPage() {
                 </button>
               </div>
 
+              {(account.kind === "emergency" || account.target !== 999999) && <p className="text-sm text-muted">
+                Avance de la meta · {goalProgress(account.saved, account.target)}% de <MoneyAmount value={account.target} />
+              </p>}
               <div className="flex items-center gap-2">
                 <label className="text-sm text-muted">Saldo actual:</label>
                 <div className="min-w-0 flex-1">

@@ -1,10 +1,11 @@
+import { readAmount, subtractMoney } from "@/lib/money";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeftRight, CalendarDays, Pencil, Plus, Scale, Undo2 } from "lucide-react";
 import { playFeedback } from "@/lib/feedback";
 import { feedbackToast as toast } from "@/lib/feedback-toast";
 import { Button, Modal, MoneyField } from "./ui";
 import { categoryPendingAmount, formatMoney, periodFunds, periodSurplus, type MoneyLocation, type Period } from "@/lib/finance";
-import { afterTransfer, currentBalances, depositToReview, duplicateIds, expectedBalances, forecast, hasComparison, parseExpense, repeatedCharges, rounded, todayInManagua, type Movement } from "@/lib/daily";
+import { afterTransfer, currentBalances, depositToReview, duplicateIds, expectedBalances, forecast, hasComparison, parseExpense, repeatedCharges, totalBalance, inPeriod, todayInManagua, type Movement } from "@/lib/daily";
 import { useFinance } from "@/lib/store";
 
 const place = { account: "Cuenta", cash: "Efectivo" };
@@ -65,20 +66,11 @@ function QuickExpense({ period, close }: { period: Period; close: () => void }) 
     </div></details>
     {matches.length > 0 && <p role="status" className="daily-note">Posible cobro repetido. Ya figura {matches[0].name} por {formatMoney(matches[0].amount)} el {shortDate(date)} en {place[matches[0].location].toLowerCase()}. {confirm === fingerprint && "Confirmá solo si fue otro pago."}</p>}
     {parsed && !target && periodFunds(period) > 0 && parsed.amount > periodSurplus(period) && <p className="daily-note" role="status">
-      Al registrar este gasto, te faltarían <strong>{formatMoney(parsed.amount - periodSurplus(period))}</strong> para cubrir la quincena.
+      Al registrar este gasto, te faltarían <strong>{formatMoney(subtractMoney(parsed.amount, periodSurplus(period)))}</strong> para cubrir la quincena.
     </p>}
     {error && <p role="alert" className="text-bad">{error}</p>}
     <Button type="submit">{matches.length && confirm === fingerprint ? "Registrar otro pago igual" : "Registrar gasto"}</Button>
   </form>;
-}
-
-function readAmount(raw: string, signed = false) {
-  const input = raw.trim().replace(/^C\$\s*/i, "");
-  const grouped = /^-?\d{1,3}(,\d{3})+(\.\d{1,3})?$/.test(input);
-  const normalized = grouped ? input.replaceAll(",", "") : input.replace(",", ".");
-  if (!/^-?\d+(?:\.\d{1,3})?$/.test(normalized) || (!signed && normalized.startsWith("-"))) return null;
-  const value = Number(normalized);
-  return Math.abs(value) <= 100_000_000 ? value : null;
 }
 
 function Reconcile({ period }: { period: Period }) {
@@ -104,7 +96,8 @@ function Reconcile({ period }: { period: Period }) {
   const lastExpected = record && expectedBalances(record.first, record.last.flow);
   const expected = !edit ? record && balances : edit === "last" && record && hasComparison(record) ? lastExpected : undefined;
   const insufficient = t !== null && t > 0 && t > balances[from];
-  const preview = t !== null && t > 0 && !insufficient ? afterTransfer(balances, from, t) : null;
+  const currentDay = inPeriod(todayInManagua(), period);
+  const preview = currentDay && t !== null && t > 0 && !insufficient ? afterTransfer(balances, from, t) : null;
   const lastTransfer = period.movements?.filter(m => m.kind === "transfer").at(-1);
   function clearForm() {
     setEdit(undefined); setCash(""); setAccount(""); setConfirmDelete(false);
@@ -116,7 +109,7 @@ function Reconcile({ period }: { period: Period }) {
     cashField.current?.focus();
   }
   function difference(count: number, estimate: number) {
-    const delta = rounded(count - estimate);
+    const delta = subtractMoney(count, estimate);
     return delta === 0 ? "Coincide" : (delta < 0 ? "Faltan " : "Sobran ") + formatMoney(Math.abs(delta));
   }
   if (editingTransfer) return <div className="daily-form">
@@ -137,7 +130,7 @@ function Reconcile({ period }: { period: Period }) {
     </div>
     <section className="daily-note" aria-label={cashDeficit ? "Saldos por revisar" : "Saldos esperados ahora"} aria-live="polite">
       <h3>{cashDeficit ? "Revisá la distribución de tu dinero" : "Saldos esperados ahora"}</h3>
-      <p>Total entre efectivo y cuenta · <strong>{formatMoney(rounded(balances.cash + balances.account))}</strong></p>
+      <p>Total entre efectivo y cuenta · <strong>{formatMoney(totalBalance(balances))}</strong></p>
       <dl className="mt-2 grid grid-cols-2 gap-3">{(["cash", "account"] as const).map(k =>
         <div key={k}><dt className="text-sm text-muted">{place[k]}</dt><dd className="break-words font-semibold tabular-nums">{formatMoney(balances[k])}</dd></div>
       )}</dl>
@@ -145,7 +138,7 @@ function Reconcile({ period }: { period: Period }) {
       {record && <details className="mt-2"><summary>¿De dónde salen estos saldos?</summary>
         <p>Partimos del efectivo y la cuenta que contaste el {shortDate(record.first.date)}. Después aplicamos los cambios registrados en cada lugar.</p>
         {(["cash", "account"] as const).map(k => {
-          const change = rounded(balances[k] - record.first.counted[k]);
+          const change = subtractMoney(balances[k], record.first.counted[k]);
           return <p key={k}><strong>{place[k]}</strong> · {formatMoney(record.first.counted[k])} {change < 0 ? "−" : "+"} {formatMoney(Math.abs(change))} = {formatMoney(balances[k])}</p>;
         })}
       </details>}
@@ -183,6 +176,7 @@ function Reconcile({ period }: { period: Period }) {
         {preview && <div className="daily-note" aria-live="polite"><strong>Así quedarían tus saldos</strong>
           <p>Efectivo · {formatMoney(preview.cash)}</p><p>Cuenta · {formatMoney(preview.account)}</p>
         </div>}
+        {!currentDay && <p>Los traslados de hoy corresponden a otra quincena.</p>}
         <Button type="submit" disabled={!preview}>{from === "account" ? "Guardar retiro" : "Guardar depósito"}</Button>
         {transferMessage && <p role="status">{transferMessage}</p>}
       </form>
