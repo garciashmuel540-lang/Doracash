@@ -25,14 +25,14 @@ import {
   type Period,
   type Role,
 } from "./finance.ts";
-import { balanceFlow, currentBalances, depositToReview, hasComparison, repeatedCharges, rounded, todayInManagua, validDailyFields, validDate, type Balances, type Movement } from "./daily.ts";
+import { balanceFlow, currentBalances, updateCategoryChecks, updatePaycheckChecks, updateTransferChecks, worsensOverdraft, depositToReview, hasComparison, repeatedCharges, rounded, todayInManagua, validDailyFields, validDate, type Balances, type Movement } from "./daily.ts";
 
 type Undo = () => boolean;
 
 type ExpenseInput = { name: string; amount: number; date: string; location: MoneyLocation; categoryId?: string };
 type Store = {
   recordExpense: (periodId: string, entry: ExpenseInput, allowDuplicate: boolean) => "duplicate" | "invalid" | Movement;
-  editMovement: (periodId: string, original: Movement, edit: Pick<Movement, "name" | "amount" | "date">) => string | null;
+  editMovement: (periodId: string, original: Movement, edit: Pick<Movement, "name" | "amount" | "date"> & { location?: MoneyLocation }) => string | null;
   setSundayPlan: (periodId: string, plan: NonNullable<Period["sundays"]>) => void;
   restoreMovement: (periodId: string, id: string) => boolean;
   undoMovement: (periodId: string, id: string) => boolean;
@@ -139,7 +139,8 @@ export const useFinance = create<Store>()(
         if (period?.id !== periodId || !Number.isFinite(amount) || amount < 0 || amount > 100_000_000) return false;
         if (receivedOn && (!validDate(receivedOn) || receivedOn > todayInManagua())) return false;
         if (amount > 0 && !period.income && !receivedOn) return false;
-        set(mapOpen(state, current => ({ ...current, income: clampMoney(amount), incomeReceivedOn: amount > 0 ? receivedOn : undefined })));
+        set(mapOpen(state, current => ({ ...current, income: clampMoney(amount), incomeReceivedOn: amount > 0 ? receivedOn : undefined,
+          reconciliation: updatePaycheckChecks(current, clampMoney(amount), receivedOn) })));
         return true;
       },
       
@@ -271,7 +272,7 @@ export const useFinance = create<Store>()(
           ? period.categories.map(c => c.id === categoryId ? { ...c, paidAmount: after, paid: after >= categoryTotal(c) } : c)
           : [...period.categories, { id: categoryId, name, role: "need", tone: 0, moneyLocation: input.location,
               recurring: false, paid: true, paidAmount: amount, items: [{ id: uid("item"), name, amount, max: Math.max(100, amount) }] }];
-        set(mapOpen(state, p => ({ ...p, movements: [...movements, movement], categories })));
+        set(mapOpen(state, p => updateCategoryChecks(p, { ...p, movements: [...movements, movement], categories }, categoryId)));
         return movement;
       },
 
@@ -316,7 +317,17 @@ export const useFinance = create<Store>()(
           if (categoryPaidAmount(category) !== previous) return "El saldo del rubro cambió. Revisá sus abonos.";
           categories = categories.map(c => c !== category ? c : { ...c, paidAmount: corrected, paid: corrected === total });
         }
-        set(mapOpen(state, p => ({ ...p, categories, movements })));
+        if (original.kind === "transfer") {
+          const location = edit.location ?? original.location;
+          if (location !== "cash" && location !== "account") return "Elegí el origen del traslado.";
+          movements[index].location = location;
+          const reconciliation = updateTransferChecks(period.reconciliation, original, movements[index]);
+          const next = { ...period, movements, reconciliation };
+          if (worsensOverdraft(currentBalances(period), currentBalances(next))) return "El monto supera el saldo disponible en el origen del traslado.";
+          set(mapOpen(state, () => next));
+          return null;
+        }
+        set(mapOpen(state, p => updateCategoryChecks(p, { ...p, categories, movements }, original.categoryId!)));
         return null;
       },
 
@@ -336,9 +347,7 @@ export const useFinance = create<Store>()(
         const state = get();
         const period = openPeriod(state);
         if (period?.id !== periodId || depositToReview(period)?.movement !== movement) return false;
-        set(mapOpen(state, p => ({ ...p, movements: p.movements?.map(m => m === movement
-          ? { ...m, location: "account", name: "Retiro de efectivo" } : m) })));
-        return true;
+        return get().editMovement(periodId, movement, { ...movement, location: "account", name: "Retiro de efectivo" }) === null;
       },
 
       checkBalances: (periodId, counted, edit) => {
@@ -354,7 +363,8 @@ export const useFinance = create<Store>()(
             : { first: corrected, last: corrected };
           set(mapOpen(state, p => ({ ...p, reconciliation: updated })));
         } else {
-          const check = { date: todayInManagua(), counted: { ...counted }, flow: balanceFlow(period) };
+          const check = { date: todayInManagua(), counted: { ...counted }, flow: balanceFlow(period), incomeAtCount: period.income,
+            movementIds: (period.movements ?? []).map(m => m.id) };
           const updated = record ? { first: record.first, last: check, earlierComparisons: hasComparison(record)
             ? [...(record.earlierComparisons ?? []), record.last] : [] } : { first: check, last: check };
           set(mapOpen(state, p => ({ ...p, reconciliation: updated })));
@@ -407,8 +417,12 @@ export const useFinance = create<Store>()(
               m.after === undefined || m.after < 0 || m.after > categoryTotal(category)) return false;
           categories = categories.map(c => c !== category ? c : { ...c, paidAmount: m.after, paid: m.after === categoryTotal(c) });
         }
-        set(mapOpen(state, period => ({ ...period, categories, movements: [...movements, m],
-          trash: period.trash?.filter(t => t.movement.id !== id) })));
+        const next = { ...p, categories, movements: [...movements, m], trash: p.trash?.filter(t => t.movement.id !== id) };
+        if (m.kind === "transfer") {
+          next.reconciliation = updateTransferChecks(p.reconciliation, undefined, m);
+          if (worsensOverdraft(currentBalances(p), currentBalances(next))) return false;
+        }
+        set(mapOpen(state, () => m.kind === "transfer" ? next : updateCategoryChecks(p, next, m.categoryId!)));
         return true;
       },
 
@@ -436,8 +450,11 @@ export const useFinance = create<Store>()(
         const entry = { movement: m, expenseCategory: m.kind === "expense" ? category : undefined,
           previousPaymentId: movements.slice(0, index).filter(other => other.categoryId === m.categoryId).at(-1)?.id,
           note: category?.note };
-        set(mapOpen(state, p => ({ ...p, categories, movements: movements.filter(other => other.id !== id),
-          trash: [...(p.trash ?? []), entry] })));
+        const next = { ...period, categories, movements: movements.filter(other => other.id !== id),
+          trash: [...(period.trash ?? []), entry] };
+        set(mapOpen(state, () => m.kind === "transfer"
+          ? { ...next, reconciliation: updateTransferChecks(period.reconciliation, m) }
+          : updateCategoryChecks(period, next, m.categoryId!)));
         return true;
       },
 
@@ -465,11 +482,10 @@ export const useFinance = create<Store>()(
 
       removeCategory: (categoryId) =>
         set((state) =>
-          mapOpen(state, (period) => ({
-            ...period,
-            categories: period.categories.filter((c) => c.id !== categoryId),
+          mapOpen(state, period => updateCategoryChecks(period, { ...period,
+            categories: period.categories.filter(c => c.id !== categoryId),
             movements: period.movements?.filter(m => m.categoryId !== categoryId),
-          }))
+          }, categoryId))
         ),
 
       savePlan: (setAside, contributions) =>

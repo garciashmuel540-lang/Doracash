@@ -17,7 +17,7 @@ export type Movement = {
 };
 
 export type Balances = Record<MoneyLocation, number>;
-export type BalanceCheck = { date: string; counted: Balances; flow: Balances };
+export type BalanceCheck = { date: string; counted: Balances; flow: Balances; incomeAtCount?: number; movementIds?: string[] };
 export type Reconciliation = { first: BalanceCheck; last: BalanceCheck; earlierComparisons?: BalanceCheck[] };
 
 export function hasComparison(record: Reconciliation) {
@@ -132,12 +132,75 @@ export function currentBalances(period: Period): Balances {
   return period.reconciliation ? expectedBalances(period.reconciliation.first, flow) : flow;
 }
 
+// Older counts only recorded the day. New counts also distinguish transfers on the same day.
+function includedMovement(check: BalanceCheck, movement: Movement) {
+  return movement.date === check.date ? Boolean(check.movementIds?.includes(movement.id)) : movement.date < check.date;
+}
+
+function mapChecks(record: Reconciliation, adjust: (check: BalanceCheck) => BalanceCheck): Reconciliation {
+  return { ...record, first: adjust(record.first), last: adjust(record.last),
+    ...(record.earlierComparisons && { earlierComparisons: record.earlierComparisons.map(adjust) }) };
+}
+
+export function updatePaycheckChecks(period: Period, amount: number, receivedOn?: string) {
+  if (!period.reconciliation) return undefined;
+  return mapChecks(period.reconciliation, check => {
+    const previous = check.incomeAtCount ?? (period.incomeReceivedOn && period.incomeReceivedOn < check.date ? period.income : 0);
+    const included = receivedOn && receivedOn !== check.date ? receivedOn < check.date : previous > 0;
+    const incomeAtCount = included ? amount : 0;
+    return { ...check, incomeAtCount, flow: { ...check.flow, account: rounded(check.flow.account + incomeAtCount - previous) } };
+  });
+}
+
+// Replay only this rubro's installments that belong before a count. Later abonos
+// can use a different source, and a refund reverses the latest installments first.
+function categoryFlowAt(period: Period, categoryId: string, check: BalanceCheck): Balances {
+  const category = period.categories.find(c => c.id === categoryId);
+  if (!category) return { cash: 0, account: 0 };
+  const entries = (period.movements ?? []).filter(m => m.categoryId === categoryId);
+  let paid = entries.length ? entries[0].before ?? 0 : categoryPaidAmount(category);
+  const movements = entries.filter(m => includedMovement(check, m)).map(m => {
+    const before = paid;
+    paid = Math.max(0, rounded(paid + m.amount));
+    return { ...m, before, after: paid };
+  });
+  const historical = { ...category, paidAmount: paid, legacyPaidLocation: category.legacyPaidLocation ?? entries[0]?.location };
+  return balanceFlow({ ...period, income: 0, openingBalance: 0, setAside: 0, categories: [historical], movements });
+}
+
+export function updateCategoryChecks(previous: Period, next: Period, categoryId: string) {
+  if (!previous.reconciliation) return next;
+  const reconciliation = mapChecks(previous.reconciliation, check => {
+    const before = categoryFlowAt(previous, categoryId, check);
+    const after = categoryFlowAt(next, categoryId, check);
+    return { ...check, flow: { cash: rounded(check.flow.cash + after.cash - before.cash),
+      account: rounded(check.flow.account + after.account - before.account) } };
+  });
+  return { ...next, reconciliation };
+}
+
+export function updateTransferChecks(record: Reconciliation | undefined, original?: Movement, replacement?: Movement) {
+  if (!record) return record;
+  function adjust(check: BalanceCheck) {
+    let flow = check.flow;
+    if (original && includedMovement(check, original)) flow = afterTransfer(flow, original.location, -original.amount);
+    if (replacement && includedMovement(check, replacement)) flow = afterTransfer(flow, replacement.location, replacement.amount);
+    return { ...check, flow };
+  }
+  return mapChecks(record, adjust);
+}
+
+export function worsensOverdraft(before: Balances, after: Balances) {
+  return after.cash < Math.min(0, before.cash) || after.account < Math.min(0, before.account);
+}
+
 /** Offer a repair only when the deposit is outside every saved count and can explain the cash deficit. */
 export function depositToReview(period: Period, balances = currentBalances(period)) {
   if (balances.cash >= 0) return null;
   const movement = period.movements?.filter(m => m.kind === "transfer").at(-1);
   if (!movement || movement.location !== "cash" ||
-      (period.reconciliation && movement.date <= period.reconciliation.last.date)) return null;
+      (period.reconciliation && (includedMovement(period.reconciliation.last, movement) ||
+        (!period.reconciliation.last.movementIds && movement.date === period.reconciliation.last.date)))) return null;
   const before = afterTransfer(balances, "account", movement.amount);
   if (before.cash < 0 || before.account < movement.amount) return null;
   return { movement, corrected: afterTransfer(before, "account", movement.amount) };
@@ -182,7 +245,9 @@ export function validDailyFields(p: Period) {
   const earlier = p.reconciliation?.earlierComparisons;
   if (earlier !== undefined && !Array.isArray(earlier)) return false;
   if (p.reconciliation !== undefined && ![p.reconciliation?.first, p.reconciliation?.last, ...(earlier ?? [])].every(
-    c => c && validDate(c.date) && balances(c.counted, false) && balances(c.flow, true))) return false;
+    c => c && validDate(c.date) && balances(c.counted, false) && balances(c.flow, true) &&
+      (c.incomeAtCount === undefined || (Number.isFinite(c.incomeAtCount) && c.incomeAtCount >= 0)) &&
+      (c.movementIds === undefined || (Array.isArray(c.movementIds) && c.movementIds.every(id => typeof id === "string"))))) return false;
   const nonnegative = (value: number) => Number.isFinite(value) && value >= 0;
   if ([p.openingBalance, p.carriedOut].some(value => value !== undefined && !nonnegative(value))) return false;
   if (p.sundays !== undefined && (!p.sundays || !nonnegative(p.sundays.fare) || !nonnegative(p.sundays.food) ||

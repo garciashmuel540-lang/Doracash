@@ -329,3 +329,88 @@ test("editar un abono anterior conserva los importes posteriores y rechaza sobre
   assert.ok(get().undoMovement("test", second.id));
   assert.equal(categoryPendingAmount(current().categories[0]), 120);
 });
+
+test("editar, deshacer y restaurar un traslado anterior al conteo conserva el dinero contado", async () => {
+  start();
+  const m = get().recordTransfer("test", "account", 300)!;
+  const counted = { account: 700, cash: 300 };
+  get().checkBalances("test", counted);
+  const edit = { ...m, amount: 280 };
+  assert.equal(get().editMovement("test", m, edit), null);
+  assert.deepEqual(currentBalances(current()), counted);
+  const later = get().recordTransfer("test", "cash", 50)!;
+  const next = { account: 750, cash: 250 };
+  get().checkBalances("test", next);
+  assert.ok(get().undoMovement("test", m.id));
+  assert.deepEqual(currentBalances(current()), next);
+  assert.ok(get().restoreMovement("test", m.id));
+  await useFinance.persist.rehydrate();
+  assert.deepEqual(currentBalances(current()), next);
+  assert.ok(get().undoMovement("test", later.id));
+  assert.deepEqual(currentBalances(current()), counted);
+  const record = current().reconciliation!;
+  assert.deepEqual(expectedBalances(record.first, record.last.flow), counted);
+  assert.deepEqual(record.last.counted, next);
+});
+
+test("una edición o restauración respeta el dinero restante y permite corregir el sentido", () => {
+  start();
+  const m = get().recordTransfer("test", "account", 350)!;
+  assert.ok(get().editMovement("test", m, { ...m, amount: 1001 }));
+  assert.deepEqual(currentBalances(current()), { account: 650, cash: 350 });
+  assert.ok(get().undoMovement("test", m.id));
+  assert.ok(get().recordTransfer("test", "account", 900));
+  assert.equal(get().restoreMovement("test", m.id), false);
+  assert.equal(current().trash?.length, 1);
+  const deposit = get().recordTransfer("test", "cash", 80)!;
+  assert.equal(get().editMovement("test", deposit, { ...deposit, location: "account" }), null);
+  assert.deepEqual(currentBalances(current()), { cash: 980, account: 20 });
+});
+
+test("el pago recibido antes del primer conteo y sus correcciones se contabilizan una vez", () => {
+  const p = { ...start(), income: 0 };
+  useFinance.setState({ periods: [p] });
+  const counted = { cash: 200, account: 800 };
+  get().checkBalances(p.id, counted);
+  const prior = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  assert.ok(get().savePaycheck(p.id, 1000, prior));
+  assert.deepEqual(currentBalances(current()), counted);
+  assert.ok(get().savePaycheck(p.id, 950, prior));
+  assert.deepEqual(currentBalances(current()), counted);
+  start();
+  get().checkBalances(p.id, counted);
+  assert.ok(get().savePaycheck(p.id, 950, today));
+  assert.deepEqual(currentBalances(current()), counted);
+  useFinance.setState({ periods: [p] });
+  get().checkBalances(p.id, counted);
+  assert.ok(get().savePaycheck(p.id, 1000, today));
+  assert.deepEqual(currentBalances(current()), { cash: 200, account: 1800 });
+});
+
+test("anotar un gasto de ayer después de contar hoy no vuelve a descontarlo; el gasto nuevo sí", async () => {
+  const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  const p = { ...start(), start: yesterday };
+  useFinance.setState({ periods: [p] });
+  const counted = { cash: 250, account: 700 };
+  get().checkBalances(p.id, counted);
+  const m = get().recordExpense(p.id, { ...input, date: yesterday }, false);
+  assert.ok(typeof m === "object");
+  assert.deepEqual(currentBalances(current()), counted);
+  assert.equal(get().editMovement(p.id, m, { ...m, amount: 90 }), null);
+  assert.deepEqual(currentBalances(current()), counted);
+  assert.ok(get().undoMovement(p.id, m.id));
+  assert.ok(get().restoreMovement(p.id, m.id));
+  assert.ok(typeof get().recordExpense(p.id, input, false) === "object");
+  await useFinance.persist.rehydrate();
+  assert.deepEqual(currentBalances(current()), { cash: 170, account: 700 });
+});
+
+test("un depósito incorrecto posterior a un conteo nuevo del mismo día se identifica y corrige", () => {
+  start();
+  get().checkBalances("test", { cash: 0, account: 1000 });
+  const m = { id: "mal", date: today, kind: "transfer" as const, name: "Depósito a cuenta", location: "cash" as const, amount: 150 };
+  useFinance.setState({ periods: [{ ...current(), movements: [m] }] });
+  assert.ok(depositToReview(current()));
+  assert.ok(get().correctDepositToWithdrawal("test", m));
+  assert.deepEqual(currentBalances(current()), { cash: 150, account: 850 });
+});
