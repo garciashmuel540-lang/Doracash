@@ -462,3 +462,85 @@ test("la copia local dañada se conserva hasta la restauración explícita", asy
   assert.ok(!get().backupNeedsReview);
   assert.notEqual(records.get("finanzas-store"),raw);
 });
+
+test("el manifiesto de producción identifica Doracash y sus tres iconos instalables", async () => {
+  const { renderWebManifest } = await import("../../scripts/grok-pwa-shared.mjs");
+  const manifest = JSON.parse(renderWebManifest("doracash.vercel.app"));
+  assert.equal(manifest.name, "Doracash");
+  assert.equal(manifest.short_name, "Doracash");
+  assert.equal(manifest.theme_color, "#0b2139");
+  assert.equal(manifest.background_color, "#0b2139");
+  assert.deepEqual(manifest.icons, [180, 192, 512].map(size => ({
+    src: `/__grok/icon-${size}.png`, sizes: `${size}x${size}`, type: "image/png", purpose: "any",
+  })));
+});
+
+test("el arrastre con una fuente en rojo usa únicamente la fuente positiva", () => {
+  for (const [cash, account, openingCash] of [[-50, 450, 0], [450, -50, 400]]) {
+    const p = start();
+    assert.ok(get().checkBalances(p.id, { cash: Math.max(cash, 0), account }));
+    if (cash < 0) {
+      get().setCategoryMoneyLocation("food", "cash");
+      assert.ok(get().setCategoryPayment("food", -cash));
+    }
+    assert.deepEqual(currentBalances(current()), { cash, account });
+    get().openNext(false, true, undefined, 400);
+    const next = get().periods[1];
+    assert.equal(next.openingCash, openingCash);
+    assert.deepEqual(currentBalances(next), { cash: openingCash, account: 400 - openingCash });
+  }
+});
+
+test("un compromiso nuevo reduce el apartado existente y la contribución a la meta", () => {
+  start();
+  useFinance.setState({ goals: [{ id: "g", name: "Moto", kind: "custom", target: 1000, saved: 0 }] });
+  const plan = () => get().savePlan(500, [{ goalId: "g", amount: 500 }]);
+  plan();
+  assert.ok(get().setItemAmount("i", 750.25));
+  assert.equal(current().setAside, 500);
+  plan();
+  assert.equal(current().setAside, 249.75);
+  assert.equal(get().goals[0].saved, 249.75);
+  assert.equal(currentBalances(current()).account, 750.25);
+});
+
+test("cambiar de origen y abonar tras el conteo conserva los abonos heredados", () => {
+  const p = start();
+  useFinance.setState({ periods: [{ ...p, categories: [{ ...p.categories[0], paidAmount: 70 }] }] });
+  assert.ok(get().checkBalances(p.id, { account: 900, cash: 110 }));
+  const first = current().reconciliation!.first;
+  get().setCategoryMoneyLocation("food", "cash");
+  assert.ok(get().setCategoryPayment("food", 120));
+  assert.ok(get().setItemAmount("i", 240));
+  assert.deepEqual(current().reconciliation!.first, first);
+  assert.deepEqual(currentBalances(current()), { cash: 60, account: 900 });
+  assert.ok(get().checkBalances(p.id, { account: 900, cash: 60 }));
+  get().setCategoryMoneyLocation("food", "account");
+  assert.ok(get().setCategoryPayment("food", 150));
+  assert.deepEqual(current().reconciliation!.last.flow, { cash: -50, account: 930 });
+  assert.deepEqual(currentBalances(current()), { cash: 60, account: 870 });
+});
+
+test("editar una meta rechaza nombres vacíos y elimina espacios en los extremos", () => {
+  useFinance.setState({ goals: [{ id: "g", name: "Moto", kind: "custom", target: 250, saved: 10 }] });
+  get().updateGoal("g", { name: "  ", saved: 0 });
+  assert.equal(get().goals[0].name, "Moto");
+  assert.equal(get().goals[0].saved, 10);
+  get().updateGoal("g", { name: "  Mi moto  " });
+  assert.equal(get().goals[0].name, "Mi moto");
+});
+
+test("mover el primer abono después del conteo conserva solo el segundo en la base", () => {
+  const p = start();
+  const past = "2020-01-01";
+  const payments = [60, 40].map((amount, index) => ({
+    id: String(index), name: "Comida", kind: "payment" as const, categoryId: "food",
+    location: "account" as const, amount, before: index ? 60 : 0, after: index ? 100 : 60, date: past,
+  }));
+  const first = { date: past, counted: { cash: 0, account: 900 }, flow: { cash: 0, account: 900 }, movementIds: ["0", "1"] };
+  useFinance.setState({ periods: [{ ...p, start: past, movements: payments,
+    categories: [{ ...p.categories[0], paidAmount: 100 }], reconciliation: { first, last: first } }] });
+  assert.equal(get().editMovement(p.id, payments[0], { ...payments[0], date: today }), null);
+  assert.equal(current().reconciliation!.first.flow.account, 960);
+  assert.deepEqual(currentBalances(current()), { cash: 0, account: 840 });
+});

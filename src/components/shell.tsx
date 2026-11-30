@@ -42,6 +42,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = useLocation().pathname;
 
   useEffect(() => {
+    if (import.meta.env.PROD && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
+  }, []);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
   }, [theme]);
@@ -192,8 +198,48 @@ function Brand() {
   );
 }
 
+interface InstallPrompt extends Event {
+  prompt(): Promise<void>;
+}
+
 function SettingsDialog({ open, recovery, onOpenChange }: { open: boolean; recovery: boolean; onOpenChange: (open: boolean) => void }) {
   const sync = useCloudFinance();
+  const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
+  const [standalone, setStandalone] = useState(false);
+  const [ios, setIos] = useState(false);
+
+  useEffect(() => {
+    const mode = window.matchMedia("(display-mode: standalone)");
+    const updateMode = () => setStandalone(mode.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPrompt);
+    };
+    const onInstalled = () => {
+      setInstallPrompt(null);
+      setStandalone(true);
+    };
+    updateMode();
+    setIos(/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+    mode.addEventListener("change", updateMode);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      mode.removeEventListener("change", updateMode);
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  async function install() {
+    if (!installPrompt) return;
+    setInstallPrompt(null);
+    try {
+      await installPrompt.prompt();
+    } catch {
+      setError("Abrí el menú del navegador para instalar Doracash.");
+    }
+  }
   const [confirmReset, setConfirmReset] = useState(false);
   const [error, setError] = useState("");
   const reset = useFinance((state) => state.reset);
@@ -243,6 +289,14 @@ function SettingsDialog({ open, recovery, onOpenChange }: { open: boolean; recov
     <Modal open={open} onOpenChange={onOpenChange} title={recovery ? "Recuperar mis registros" : "Ajustes"} description={recovery ? "Usá la cuenta con la que guardaste tus registros o elegí un archivo de respaldo." : "Personalizá los efectos y administrá los datos de este dispositivo."}>
       <div className="flex flex-col gap-3">
         {!recovery && <FeedbackSettings />}
+        {!recovery && !standalone && installPrompt && (
+          <Button variant="quiet" full onClick={install}>Instalar Doracash en este dispositivo</Button>
+        )}
+        {!recovery && !standalone && ios && (
+          <Button variant="quiet" full onClick={() => window.location.assign(`${window.location.pathname}?install=1&platform=ios`)}>
+            Cómo instalar en iPhone / iPad
+          </Button>
+        )}
         <CloudSettings {...sync} recovery={recovery} />
         <Button variant="quiet" full onClick={download}>Descargar respaldo</Button>
         <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-surface-2 px-5 text-sm font-medium">

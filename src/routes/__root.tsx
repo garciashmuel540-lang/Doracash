@@ -17,6 +17,10 @@ export const Route = createRootRoute({
         name: "description",
         content: "Control de finanzas quincenales en córdobas: gastos, margen y ahorro.",
       },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: APP_NAME },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "theme-color", content: "#0b2139" },
     ],
     links: [

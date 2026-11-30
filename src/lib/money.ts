@@ -264,13 +264,20 @@ function categoryFlowAt(period: Period, categoryId: string, check: BalanceCheck)
   const category = period.categories.find(c => c.id === categoryId);
   if (!category) return { cash: 0, account: 0 };
   const entries = (period.movements ?? []).filter(m => m.categoryId === categoryId);
-  let paid = entries.length ? entries[0].before ?? 0 : categoryPaidAmount(category);
-  const movements = entries.filter(m => includedMovement(check, m)).map(m => {
+  const included = entries.filter(m => includedMovement(check, m));
+  const first = included[0] ?? entries[0];
+  // The first included snapshot can already contain installments that were
+  // later redated past the count. Remove those deltas before replaying it.
+  const preceding = included.length ? entries.slice(0, entries.indexOf(first)) : [];
+  let paid = first?.before !== undefined
+    ? Math.max(0, subtractMoney(first.before, sumMoney(preceding.map(m => m.amount))))
+    : entries.length ? entries[0].before ?? 0 : categoryPaidAmount(category);
+  const movements = included.map(m => {
     const before = paid;
     paid = Math.max(0, addMoney(paid, m.amount));
     return { ...m, before, after: paid };
   });
-  const historical = { ...category, paidAmount: paid, legacyPaidLocation: category.legacyPaidLocation ?? entries[0]?.location };
+  const historical = { ...category, paidAmount: paid, legacyPaidLocation: category.legacyPaidLocation ?? first?.location ?? entries[0]?.location };
   return balanceFlow({ ...period, income: 0, openingBalance: 0, openingCash: 0, setAside: 0, categories: [historical], movements });
 }
 

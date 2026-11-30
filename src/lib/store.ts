@@ -27,7 +27,7 @@ import {
   type Period,
   type Role,
 } from "./finance.ts";
-import { balanceFlow, currentBalances, totalBalance, inPeriod, savingsCapacity, updateCategoryChecks, updatePaycheckChecks, updateTransferChecks, worsensOverdraft, depositToReview, hasComparison, repeatedCharges, todayInManagua, validDate, type Balances, type Movement } from "./daily.ts";
+import { balanceFlow, currentBalances, totalBalance, inPeriod, savingsCapacity, spendableSurplus, updateCategoryChecks, updatePaycheckChecks, updateTransferChecks, worsensOverdraft, depositToReview, hasComparison, repeatedCharges, todayInManagua, validDate, type Balances, type Movement } from "./daily.ts";
 
 type Undo = () => boolean;
 
@@ -225,14 +225,14 @@ export const useFinance = create<Store>()(
 
       setCategoryMoneyLocation: (categoryId, moneyLocation) =>
         set((state) =>
-          mapOpen(state, (period) => ({
+          mapOpen(state, (period) => updateCategoryChecks(period, {
             ...period,
             categories: period.categories.map((category) =>
               category.id === categoryId ? { ...category, moneyLocation,
                 legacyPaidLocation: category.legacyPaidLocation ?? (categoryPaidAmount(category) > 0 ? category.moneyLocation ?? "account" : undefined),
               } : category
             ),
-          }))
+          }, categoryId))
         ),
 
       recordExpense: (periodId, input, allowDuplicate) => {
@@ -453,8 +453,8 @@ export const useFinance = create<Store>()(
         if (before === after) return null;
         const m: Movement = { id: uid("mov"), kind: "payment", date: todayInManagua(), name: category.name,
           categoryId, before, after, amount: subtractMoney(after, before), location: category.moneyLocation ?? "account" };
-        set(mapOpen(state, p => ({ ...p, movements: [...(p.movements ?? []), m],
-          categories: p.categories.map(c => c === category ? { ...c, paidAmount: after, paid: total > 0 && after === total } : c) })));
+        set(mapOpen(state, p => updateCategoryChecks(p, { ...p, movements: [...(p.movements ?? []), m],
+          categories: p.categories.map(c => c === category ? { ...c, paidAmount: after, paid: total > 0 && after === total } : c) }, categoryId)));
         return () => get().undoMovement(period.id, m.id);
       },
 
@@ -477,7 +477,11 @@ export const useFinance = create<Store>()(
           const period = openPeriod(state);
           if (!period || !validAmount(setAside) || !contributions.every(c => validAmount(c.amount)) ||
               new Set(contributions.map(c => c.goalId)).size !== contributions.length) return state;
-          const plan = normalizePlan(setAside, contributions, addMoney(savingsCapacity(period), period.setAside), new Set(state.goals.map(g => g.id)));
+          const maxSetAside = Math.max(0, Math.min(
+            addMoney(spendableSurplus(period), period.setAside),
+            addMoney(currentBalances(period).account, period.setAside),
+          ));
+          const plan = normalizePlan(setAside, contributions, maxSetAside, new Set(state.goals.map(g => g.id)));
           const goals = state.goals.map(g => {
             const previous = period.contributions.find(c => c.goalId === g.id)?.amount ?? 0;
             const next = plan.contributions.find(c => c.goalId === g.id)?.amount ?? 0;
@@ -499,9 +503,10 @@ export const useFinance = create<Store>()(
         })),
 
       updateGoal: (id, patch) =>
-        set((state) => (patch.saved !== undefined && !validAmount(patch.saved)) ||
+        set((state) => (patch.name !== undefined && !patch.name.trim()) ||
+          (patch.saved !== undefined && !validAmount(patch.saved)) ||
           (patch.target !== undefined && (!validAmount(patch.target) || patch.target <= 0)) ? state : ({
-          goals: state.goals.map((g) => (g.id === id ? { ...g, ...patch, id: g.id } : g)),
+          goals: state.goals.map((g) => (g.id === id ? { ...g, ...patch, name: patch.name?.trim() ?? g.name, id: g.id } : g)),
           ...(patch.saved === undefined ? {} : mapOpen(state, (period) =>
             returnContribution(period, id, subtractMoney(state.goals.find(goal => goal.id === id)?.saved ?? 0, patch.saved ?? 0)),
           )),
@@ -575,7 +580,12 @@ export const useFinance = create<Store>()(
           const balances = active ? currentBalances(active) : { cash: 0, account: 0 };
           const total = totalBalance(balances);
           if (!validAmount(carry) || carry > Math.max(0, total)) return state;
-          const openingCash = carry ? floorShare(balances.cash, cents(carry), cents(total)) : 0;
+          const positiveCash = Math.max(0, balances.cash);
+          const positiveAccount = Math.max(0, balances.account);
+          const positiveTotal = addMoney(positiveCash, positiveAccount);
+          const openingCash = carry > 0
+            ? floorShare(positiveCash, cents(carry), cents(positiveTotal))
+            : 0;
           const current = currentQuincena();
           const lastClosed = active ?? previousClosed(state.periods);
           const periods = state.periods.map((period) => period.id === active?.id
@@ -636,7 +646,7 @@ function changeBudget(id: string, update: (category: Category) => LineItem[]): b
   const total = categoryTotal(next);
   if (total < paid || total > INPUT_LIMIT) return false;
   next.paid = paid > 0 && paid === total;
-  useFinance.setState(mapOpen(state, p => ({ ...p, categories: p.categories.map(old => old === c ? next : old) })));
+  useFinance.setState(mapOpen(state, p => updateCategoryChecks(p, { ...p, categories: p.categories.map(old => old === c ? next : old) }, id)));
   return true;
 }
 function changeBudgetItem(id: string, amount: number | null): boolean {
