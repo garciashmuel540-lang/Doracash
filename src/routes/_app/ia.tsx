@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight, MessageCircle, Send, Sparkles } from "lucide-react";
 import { playFeedback } from "@/lib/feedback";
 import { useFinance } from "@/lib/store";
+import { prepareEdit, type Proposal } from "@/lib/advisor-edit";
+import { editSchema } from "@/lib/advisor-edit-schema";
 import { advisorContext } from "@/lib/advisor";
 import { PageHeader } from "@/components/shell";
 import { AdvisorMessage } from "@/components/advisor-message";
@@ -13,10 +15,10 @@ import { recentChatHistory } from "@/lib/chat-history";
 
 export const Route = createFileRoute("/_app/ia")({ component: IAChatPage });
 type Character = "doraemon" | "shinchan";
-type Message = { role: "user" | "model"; text: string };
+type Message = { role: "user" | "model"; text: string; proposal?: Proposal };
 const prompts = [
   "¿Cómo puedo ahorrar esta quincena?",
-  "Ayúdame a ordenar mis gastos",
+  "¿Qué montos puedo editar?",
   "¿Tengo margen para un gustito?",
 ];
 
@@ -49,9 +51,18 @@ function IAChatPage() {
       });
   }, [mensajes, cargando]);
 
+  function resolveProposal(index: number, proposal: Proposal, accept: boolean) {
+    const error = accept ? proposal.apply() : null;
+    const text = !accept ? "Cambio cancelado." : error ?? `Cambio guardado. ${proposal.label}: ${proposal.before} → ${proposal.after}.`;
+    setConversations(current => ({
+      ...current, [personaje]: current[personaje].map((m, i) => i === index ? { role: "model", text } : m),
+    }));
+    playFeedback(error ? "warning" : "select");
+  }
+
   async function enviar(text = input) {
     const message = text.trim();
-    if (!message || cargando || requestRef.current) return;
+    if (!message || cargando || requestRef.current || mensajes.at(-1)?.proposal) return;
     playFeedback("select");
     const abort = new AbortController();
     requestRef.current = abort;
@@ -70,6 +81,7 @@ function IAChatPage() {
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30000)]),
         body: JSON.stringify({
           mensaje: message,
+          catalogo: { periods: periods.map(p => ({ ...p, trash: undefined })), goals },
           contexto: advisorContext(openPeriod({ periods }), goals, tarjeta || null, periods),
           personaje,
           historial: recentChatHistory(mensajes),
@@ -78,11 +90,19 @@ function IAChatPage() {
       const result = await res.json();
       if (!res.ok || !result.ok || typeof result.respuesta !== "string")
         throw new Error(result.error || "La IA no pudo responder. Inténtalo de nuevo.");
-      if (!abort.signal.aborted)
+      if (!abort.signal.aborted) {
+        let answer: Message = { role: "model", text: result.respuesta };
+        if (result.edit) {
+          const edit = editSchema.parse(result.edit);
+          const proposal = prepareEdit({ periods, goals }, edit);
+          answer = typeof proposal === "string" ? { role: "model", text: proposal } :
+            { role: "model", text: "Revisá el cambio antes de guardarlo.", proposal };
+        }
         setConversations((current) => ({
           ...current,
-          [personaje]: [...current[personaje], { role: "model", text: result.respuesta }],
+          [personaje]: [...current[personaje], answer],
         }));
+      }
     } catch (e) {
       if (!abort.signal.aborted) {
         setConversations((current) => ({
@@ -149,7 +169,7 @@ function IAChatPage() {
               <p className="page-eyebrow">UN POCO DE CLARIDAD</p>
               <h2>Tu dinero, en conversación.</h2>
               <p>
-                Soy {name}. Revisemos tus gastos, tus ahorros o ese gustito que tienes en mente.
+                Soy {name}. Podés preguntarme por cualquier quincena o pedirme que cambie el monto de un registro.
               </p>
               <div className="chat-suggestions">
                 {prompts.map((prompt) => (
@@ -167,7 +187,16 @@ function IAChatPage() {
               className={`chat-message ${m.role === "user" ? "chat-message-user" : "chat-message-advisor"}`}
             >
               <span className="chat-message-label">{m.role === "user" ? "Tú" : name}</span>
-              {m.role === "model" ? (
+              {m.proposal ? (
+                <div className="grid gap-3">
+                  <p>{m.proposal.label}</p>
+                  <p className="break-words">De <strong>{m.proposal.before}</strong> a <strong>{m.proposal.after}</strong></p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={() => resolveProposal(i, m.proposal!, true)}>Guardar cambio</Button>
+                    <Button variant="quiet" onClick={() => resolveProposal(i, m.proposal!, false)}>Cancelar</Button>
+                  </div>
+                </div>
+              ) : m.role === "model" ? (
                 <AdvisorMessage text={m.text} />
               ) : (
                 <p className="whitespace-pre-wrap">{m.text}</p>
@@ -207,13 +236,13 @@ function IAChatPage() {
             aria-label="Pregunta a tu compañero financiero"
             placeholder="Hablemos de tus finanzas…"
           />
-          <Button type="submit" disabled={cargando || !input.trim()}>
+          <Button type="submit" aria-label="Enviar" disabled={cargando || !input.trim() || Boolean(mensajes.at(-1)?.proposal)}>
             <Send size={16} />
             <span className="hidden sm:inline">Enviar</span>
           </Button>
         </form>
         <p className="chat-footnote">
-          Orientación con tus registros. No mueve dinero ni consulta tu banco.
+          Consultá tu historial y editá tus registros. Vos confirmás cada cambio.
         </p>
       </section>
     </>

@@ -73,3 +73,45 @@ test('el saldo pendiente de tarjeta y el libre usan el abono una sola vez', () =
   assert.equal(ctx.deudaTarjetaManual?.monto, 572.24);
   assert.equal(ctx.deudaTarjetaManual?.partidas[0].incluidoEnPresupuesto, false);
 });
+
+import { editSchema } from "./advisor-edit-schema.ts";
+import { prepareEdit, type Proposal } from "./advisor-edit.ts";
+import { useFinance } from "./store.ts";
+
+test("editar desde el chat requiere confirmar y respeta quincena, identidad y abonos", () => {
+  const goal = { id: "moto", name: "Moto", target: 50000, saved: 500, kind: "custom" as const };
+  const historical = { ...period, id: "anterior", status: "closed" as const };
+  useFinance.setState({ periods: [historical, period], goals: [goal] });
+  const catalog = useFinance.getState();
+  const request = { field: "itemAmount" as const, id: "rent", periodId: period.id, amount: 3500.50 };
+  const proposal = prepareEdit(catalog, request) as Proposal;
+  assert.equal(proposal.before, "C$3,000");
+  assert.equal(proposal.after, "C$3,500.5");
+  assert.equal(useFinance.getState().periods[1], period);
+  assert.equal(proposal.apply(), null);
+  assert.equal(useFinance.getState().periods[1].categories[0].items[0].amount, 3500.5);
+  assert.equal(useFinance.getState().periods[0], historical);
+  assert.match(proposal.apply()!, /cambió/);
+  assert.equal(typeof prepareEdit(catalog, { ...request, periodId: historical.id }), "string");
+  assert.match(String(prepareEdit(catalog, { ...request, field: "categoryAmount", id: "needs" })), /varias partidas/);
+  const current = useFinance.getState();
+  const saved = prepareEdit(current, { field: "goalTarget", id: goal.id, amount: 60000 }) as Proposal;
+  assert.equal(saved.apply(), null);
+  assert.equal(useFinance.getState().goals[0].target, 60000);
+  assert.equal(useFinance.getState().goals[0].saved, 500);
+  assert.equal(editSchema.safeParse({ ...request, amount: 1.005 }).success, false);
+  assert.equal(editSchema.safeParse({ ...request, field: "reset" }).success, false);
+  assert.equal(editSchema.safeParse({ ...request, amount: -2 }).success, false);
+});
+
+test("corregir un gasto rápido desde su partida mantiene movimiento y rubro sincronizados", () => {
+  const category = { ...period.categories[0], paid: true, paidAmount: 20, items: [{ id: "bus", name: "Bus", amount: 20, max: 100 }] };
+  const movement = { id: "mov", kind: "expense" as const, name: "Bus", amount: 20, date: period.start, location: "cash" as const, categoryId: category.id, before: 0, after: 20 };
+  useFinance.setState({ periods: [{ ...period, categories: [category], movements: [movement] }] });
+  const proposal = prepareEdit(useFinance.getState(), { field: "itemAmount", id: "bus", periodId: period.id, amount: 25 }) as Proposal;
+  assert.equal(proposal.apply(), null);
+  const updated = useFinance.getState().periods[0];
+  assert.equal(updated.movements?.[0].amount, 25);
+  assert.equal(updated.categories[0].paidAmount, 25);
+  assert.equal(updated.categories[0].items[0].amount, 25);
+});

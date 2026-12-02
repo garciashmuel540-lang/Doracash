@@ -50,10 +50,12 @@ const period = z.object({
     entries.every(m => m.kind === "transfer" || ids.includes(m.categoryId!)) &&
     (p.trash ?? []).every(t => t.movement.kind !== "expense" || t.expenseCategory?.id === t.movement.categoryId);
 });
-const schema = z.object({
+export const financeCatalogSchema = z.object({
   periods: z.array(period), goals: z.array(z.object({ id, name: z.string(), saved: amount, target: amount.refine(v => v > 0), kind: z.enum(["custom","emergency"]) })),
-  theme: z.enum(["dark","light"]), introDismissed: z.boolean().default(false), freeSavings: z.literal(0).optional(),
 }).refine(s => distinct(s.periods.map(p => p.id)) && distinct(s.goals.map(g => g.id)) && s.periods.filter(p => p.status === "open").length <= 1);
+const schema = financeCatalogSchema.safeExtend({
+  theme: z.enum(["dark","light"]), introDismissed: z.boolean().default(false), freeSavings: z.literal(0).optional(),
+});
 export function readSnapshot(raw: unknown) {
   try {
     const result = schema.safeParse(raw);
