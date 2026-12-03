@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type CSSProperties } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { WalletCards, PiggyBank, History, LineChart, Settings, Sun, Moon, Sparkles, ArrowUpRight } from "lucide-react";
 import { Toaster } from "sonner";
@@ -106,11 +106,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* Barra de Navegación Flotante (Móvil) */}
       <nav
         className="mobile-navigation md:hidden"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.35rem)" }}
         aria-label="Secciones móviles"
       >
-        <div className="mobile-nav-track mx-auto grid max-w-lg grid-cols-5 items-center px-2 py-2" style={{ "--nav-index": Math.max(0, NAV.findIndex(item => item.exact ? path === item.to : path.startsWith(item.to))) } as CSSProperties}>
-          <span className="nav-indicator" aria-hidden="true" />
+        <div className="mobile-nav-track mx-auto grid max-w-lg grid-cols-5 items-center">
           {NAV.map((item) => {
             const active = item.exact ? path === item.to : path.startsWith(item.to);
             const Icon = item.icon;
@@ -137,9 +135,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       
       <Toaster
         position="top-center"
+        offset={{ top: "calc(104px + env(safe-area-inset-top))" }}
+        mobileOffset={{ top: "calc(82px + env(safe-area-inset-top))", left: 14, right: 14 }}
+        closeButton
+        visibleToasts={1}
         style={{ fontFamily: "var(--font-sans)" }}
         theme={theme}
         toastOptions={{
+          closeButtonAriaLabel: "Cerrar aviso",
           actionButtonStyle: {
             background: "var(--gold-fill)",
             color: "var(--gold-ink)",
