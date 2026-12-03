@@ -278,8 +278,12 @@ export function DailyTools({ period }: { period: Period }) {
   const search = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const filtered = recent.filter(m => (!onlyMatches || !matches.size || matches.has(m.id)) &&
     search([m.name, m.date, shortDate(m.date), place[m.location], m.amount].join(" ")).includes(search(query.trim())));
-  return <section className="daily-tools card" aria-label="Operaciones de la quincena">
-    <div className="daily-actions">
+  return <section className="daily-tools card" aria-labelledby="daily-tools-title">
+    <header className="tools-heading">
+      <p className="page-eyebrow">Día a día</p>
+      <h2 id="daily-tools-title">Movimientos y pagos</h2>
+    </header>
+    <div className="daily-actions daily-actions-main">
       <Button disabled={future} title={future ? "Disponible al comenzar esta quincena" : undefined} aria-haspopup="dialog" onClick={() => setTool("expense")}><Plus className="size-4" /> Gasto rápido</Button>
       <Button variant="quiet" aria-haspopup="dialog" onClick={() => setTool("check")}><Scale className="size-4" /> Conciliar</Button>
       <Button variant="quiet" aria-haspopup="dialog" onClick={() => setTool("calendar")}><CalendarDays className="size-4" /> Calendario</Button>

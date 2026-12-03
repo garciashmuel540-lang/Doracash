@@ -4,7 +4,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 
 const output = new URL("../.vercel/output/static/", import.meta.url);
 const assets = (await readdir(new URL("assets/", output)))
-  .filter(name => /\.(js|css|woff2?)$/.test(name)).sort().map(name => `/assets/${name}`);
+  .filter(name => /\.(js|css|woff2?|otf)$/.test(name)).sort().map(name => `/assets/${name}`);
 if (!assets.some(name => name.endsWith(".js"))) throw new Error("Faltan los módulos de Doracash");
 const worker = new URL("sw.js", output);
 const source = await readFile(worker, "utf8");
