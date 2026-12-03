@@ -135,9 +135,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       
       <Toaster
         position="top-center"
+        offset={{ top: "calc(104px + env(safe-area-inset-top))" }}
+        mobileOffset={{ top: "calc(82px + env(safe-area-inset-top))", left: 14, right: 14 }}
+        closeButton
+        visibleToasts={1}
         style={{ fontFamily: "var(--font-sans)" }}
         theme={theme}
         toastOptions={{
+          closeButtonAriaLabel: "Cerrar aviso",
           actionButtonStyle: {
             background: "var(--gold-fill)",
             color: "var(--gold-ink)",
