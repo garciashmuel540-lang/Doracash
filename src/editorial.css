@@ -139,13 +139,15 @@ body { line-height: 1.55; }
 .companion-tabs > button { flex-basis: 8rem; }
 .balance-overview { background: var(--hero-wash); }
 .balance-main {
-  flex-direction: column;
+  flex-flow: column nowrap;
   align-items: flex-start;
   gap: 10px;
   padding: clamp(19px, 4vw, 34px);
   border-top: 3px solid var(--red-accent);
 }
 .balance-main .balance-caption { order: 0; font-size: .86rem; margin: 0; }
+.balance-main :is(.balance-topline, .balance-caption, .balance-amount) { flex: none; }
+.field input:focus-visible { outline: none; }
 .balance-amount {
   font-size: clamp(1.8rem, 6.4vw, 3.55rem);
   line-height: 1.08;
