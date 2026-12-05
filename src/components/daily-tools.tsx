@@ -4,6 +4,7 @@ import { ArrowLeftRight, CalendarDays, Pencil, Plus, Scale, Undo2 } from "lucide
 import { playFeedback } from "@/lib/feedback";
 import { feedbackToast as toast } from "@/lib/feedback-toast";
 import { Button, Modal, MoneyField } from "./ui";
+import { BankAccess } from "./bank-access";
 import { categoryPendingAmount, formatMoney, periodFunds, periodSurplus, type MoneyLocation, type Period } from "@/lib/finance";
 import { afterTransfer, currentBalances, depositToReview, duplicateIds, expectedBalances, forecast, hasComparison, parseExpense, repeatedCharges, totalBalance, inPeriod, todayInManagua, type Movement } from "@/lib/daily";
 import { useFinance } from "@/lib/store";
@@ -188,6 +189,7 @@ function Reconcile({ period }: { period: Period }) {
       <Button variant="ghost" onClick={() => { undo(period.id, lastTransfer.id); setTransferMessage(""); }}>Deshacer este traslado</Button>
     </div>}
     <p>{edit ? `Corregí las cantidades del ${edit === "first" ? "primer" : "último"} conteo del ${shortDate(record![edit].date)}.` : record ? "Compará lo que tenés con los movimientos registrados desde tu primer conteo." : "Anotá cuánto tenés ahora en cada lugar. Este primer conteo será la base de la quincena."}</p>
+    <BankAccess />
     <form className="daily-form" onSubmit={e => { e.preventDefault(); if (c !== null && a !== null && checkBalances(period.id, { cash: c, account: a }, edit)) {
       clearForm(); toast.success(edit ? "Conteo corregido" : record ? "Comparación guardada" : "Primer conteo guardado");
     } }}>
