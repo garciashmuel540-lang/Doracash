@@ -468,10 +468,10 @@ test("el manifiesto de producción identifica Doracash y sus tres iconos instala
   const manifest = JSON.parse(renderWebManifest("doracash.vercel.app"));
   assert.equal(manifest.name, "Doracash");
   assert.equal(manifest.short_name, "Doracash");
-  assert.equal(manifest.theme_color, "#0b2139");
-  assert.equal(manifest.background_color, "#0b2139");
+  assert.equal(manifest.theme_color, "#171f2b");
+  assert.equal(manifest.background_color, "#171f2b");
   assert.deepEqual(manifest.icons, [180, 192, 512].map(size => ({
-    src: `/__grok/icon-${size}.png`, sizes: `${size}x${size}`, type: "image/png", purpose: "any",
+    src: `/doracash-icons/icon-${size}.png`, sizes: `${size}x${size}`, type: "image/png", purpose: size === 512 ? "any maskable" : "any",
   })));
 });
 
