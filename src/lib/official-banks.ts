@@ -3,7 +3,8 @@ export const officialBanks: ReadonlyArray<{ name: string; href: string; instruct
   {
     name: "BAC",
     href: "https://www.baccredomatic.com/es-ni/personas/bienvenida-banca-en-linea",
-    instruction: "En el sitio oficial, tocá Ingresar.",
+    instruction:
+      "Tocá Ingresar en BAC. Para autocompletar el usuario y la contraseña la próxima vez, guardalos en el gestor de contraseñas de tu dispositivo cuando iniciés sesión en BAC.",
   },
   {
     name: "LAFISE",
