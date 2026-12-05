@@ -13,6 +13,7 @@ import { ExportRubros } from "./export-rubros";
 import { Paycheck } from "./paycheck";
 import { SpendingPlanner } from "./spending-planner";
 import { DailyTools } from "./daily-tools";
+import { BankAccess } from "./bank-access";
 import { ItemRow } from "@/components/item-row";
 import {
   type Period,
@@ -82,6 +83,7 @@ export function QuincenaPanel() {
     return (
       <div className="dashboard-home">
         <PageHeader title="Mi quincena" lede="Un espacio para tu dinero y tus próximos pasos." />
+        <BankAccess />
         <section className="empty-balance hero-card">
           <span className="empty-balance-icon" aria-hidden="true"><Wallet className="size-7" /></span>
           <h2>{periods.length ? "Tu quincena está cerrada" : "Tus quincenas"}</h2>
@@ -208,6 +210,7 @@ export function QuincenaPanel() {
         </div>
       </section>
 
+      <div className="mt-4"><BankAccess /></div>
       <DailyTools key={period.id} period={period} />
       <SpendingPlanner key={"plan-" + period.id} period={period} />
 
