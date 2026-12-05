@@ -16,9 +16,9 @@
 }
 
 :root {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Latin Modern Roman", "Bell MT", "Baskervville", Georgia, serif;
   --font-display: var(--font-sans);
-  --font-doracash-wordmark: "Latin Modern Roman", "Bell MT", "Baskervville", Georgia, serif;
+  --font-doracash-wordmark: var(--font-sans);
 }
 :root, [data-theme="dark"] {
   --bg: #171f2b;
@@ -109,7 +109,11 @@
   --cat-5: #6d7ea2;
 }
 html { accent-color: var(--gold); }
-body { line-height: 1.55; }
+html, body { font-family: var(--font-sans); }
+body { line-height: 1.6; }
+/* Dialog and notification content also follow the app face, including portals. */
+:where(button, input, textarea, select, option, code, kbd, samp, pre),
+body [data-sonner-toaster], body [data-sonner-toast] { font-family: var(--font-sans); }
 .app-main { padding-block: 38px 56px; }
 .page-content { animation-duration: 190ms; }
 .desktop-sidebar { background: var(--sidebar-bg); overflow-y: auto; }
@@ -237,7 +241,7 @@ body { line-height: 1.55; }
   gap: 3px;
 }
 .mobile-navigation .nav-item[aria-current="page"] { background: var(--nav-active); border-color: var(--line); color: var(--nav-ink); }
-.mobile-navigation .nav-item > span { font-family: system-ui, sans-serif; font-size: clamp(.53rem, 2.3vw, .71rem); line-height: 1.22; letter-spacing: 0; overflow-wrap: normal; }
+.mobile-navigation .nav-item > span { font-family: var(--font-sans); font-size: clamp(.53rem, 2.3vw, .71rem); line-height: 1.22; letter-spacing: 0; overflow-wrap: normal; }
 .mobile-navigation .nav-item > svg { margin: 0; }
 @media (min-width: 768px) {
   .sheet { width: min(35rem, calc(100vw - 2rem)); }
@@ -265,10 +269,9 @@ body { line-height: 1.55; }
   .chat-composer input { padding-inline: 6px; }
 }
 
-/* Soft native-style surfaces; the Doracash wordmark and companions stay unchanged. */
-.app-frame { font-synthesis: none; }
-.page-heading h1 { letter-spacing: -.04em; }
-.balance-amount { font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+/* Keep the soft iOS-style surfaces alongside the LaTeX typography. */
+.page-heading h1 { letter-spacing: -.02em; }
+.balance-amount { font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em; }
 .brand-emblem, .empty-balance-icon { border-radius: 22%; }
 .empty-balance-icon { transform: none; background: var(--gold-fill); color: var(--gold-ink); }
 .header-controls { border-radius: 18px; }
@@ -289,7 +292,7 @@ body { line-height: 1.55; }
 }
 .mobile-navigation .nav-item { border-radius: 17px; }
 .mobile-navigation .nav-item[aria-current="page"] { border-color: transparent; }
-.mobile-navigation .nav-item > span { font-size: clamp(.6rem, 2.45vw, .72rem); }
+.mobile-navigation .nav-item > span { font-size: clamp(.67rem, 2.75vw, .8rem); }
 @media (max-width: 767px) {
   .app-main { padding-top: max(19px, env(safe-area-inset-top)); padding-bottom: 28px; }
   .mobile-nav-track { gap: 2px; }
