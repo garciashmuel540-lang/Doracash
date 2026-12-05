@@ -16,26 +16,27 @@
 }
 
 :root {
-  --font-sans: "Bell MT", "Baskervville", Georgia, serif;
-  --font-display: "Latin Modern Roman", "Bell MT", "Baskervville", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-doracash-wordmark: "Latin Modern Roman", "Bell MT", "Baskervville", Georgia, serif;
 }
 :root, [data-theme="dark"] {
-  --bg: #141f2c;
-  --fg: #e1e6ea;
-  --muted: #b0bdcb;
-  --surface: #1d2c3d;
-  --surface-2: #24364a;
-  --line: #3d5066;
-  --gold: #adc9e5;
-  --gold-fill: #315a83;
-  --gold-ink: #f0f3f7;
-  --selected: #2a425a;
-  --selected-ink: #e2edf7;
-  --hero-wash: #1f344a;
+  --bg: #171f2b;
+  --fg: #edf1f7;
+  --muted: #b2bfce;
+  --surface: #222c3b;
+  --surface-2: #293648;
+  --line: #3b4a60;
+  --gold: #bfd2e8;
+  --gold-fill: #526e8d;
+  --gold-ink: #ffffff;
+  --selected: #33465d;
+  --selected-ink: #e9f2fc;
+  --hero-wash: #27364a;
   --good: #a9cfbd;
   --bad: #edabb6;
-  --red-accent: #d2828e;
-  --red-fill: #8f4052;
+  --red-accent: #c68e96;
+  --red-fill: #805560;
   --red-ink: #f6e8ec;
   --companion-yellow: #d0ae75;
   --overlay: #0b1420c4;
@@ -48,30 +49,36 @@
   --clay-radius: 18px;
   --clay-hero-radius: 22px;
   --clay-control-radius: 12px;
-  --sidebar-bg: #172434;
-  --nav-bg: #172434;
-  --nav-muted: #b0bdcb;
-  --nav-active: #2a425a;
-  --nav-ink: #e2edf7;
+  --sidebar-bg: #1b2533;
+  --nav-bg: #222d3d;
+  --nav-muted: #b9c6d6;
+  --nav-active: #3c5069;
+  --nav-ink: #f2f7fd;
+  --cat-0: #93adc8;
+  --cat-1: #c88e9b;
+  --cat-2: #c4ad85;
+  --cat-3: #90b4aa;
+  --cat-4: #c79d8b;
+  --cat-5: #8e9bbd;
 }
 [data-theme="light"] {
-  --bg: #b1beca;
-  --fg: #192738;
-  --muted: #374a60;
-  --surface: #c7d1d9;
-  --surface-2: #bcc9d4;
-  --line: #899eb0;
-  --gold: #244d75;
-  --gold-fill: #285075;
-  --gold-ink: #f0f3f7;
-  --selected: #a9bdd0;
-  --selected-ink: #18354f;
-  --hero-wash: #bdcbd7;
-  --good: #254e42;
-  --bad: #762f44;
-  --red-accent: #9a4656;
-  --red-fill: #8b4151;
-  --red-ink: #f6e8ec;
+  --bg: #ecf0f5;
+  --fg: #1c2a3e;
+  --muted: #526278;
+  --surface: #f9fbfe;
+  --surface-2: #eaf0f7;
+  --line: #ccd6e2;
+  --gold: #385a7c;
+  --gold-fill: #4c6383;
+  --gold-ink: #ffffff;
+  --selected: #dce7f3;
+  --selected-ink: #314e6d;
+  --hero-wash: #e3eaf3;
+  --good: #3d655a;
+  --bad: #853f52;
+  --red-accent: #a36170;
+  --red-fill: #855363;
+  --red-ink: #ffffff;
   --companion-yellow: #765129;
   --overlay: #18273aa0;
   --clay-lift: 0 12px 30px -20px #162e4666;
@@ -80,20 +87,26 @@
   --clay-inset: none;
   --clay-light: #e2edf44a;
   --clay-depth: #536d8426;
-  --sidebar-bg: #a7b7c6;
-  --nav-bg: #263d55;
-  --nav-muted: #d0dce7;
-  --nav-active: #416485;
-  --nav-ink: #f0f3f7;
-  --saldo-panel: #253f5a;
-  --saldo-ink: #e3eaf2;
-  --saldo-muted: #c3cfdb;
-  --honey: #a8c2dc;
-  --honey-ink: #172e46;
+  --sidebar-bg: #e4eaf2;
+  --nav-bg: #f8fafd;
+  --nav-muted: #53667c;
+  --nav-active: #e0e9f4;
+  --nav-ink: #2d4b6c;
+  --saldo-panel: #3d536f;
+  --saldo-ink: #f2f6fc;
+  --saldo-muted: #dae3ef;
+  --honey: #d5e1ef;
+  --honey-ink: #2d435d;
   --planning-panel: var(--surface);
   --planning-edge: var(--line);
   --savings-panel: var(--hero-wash);
   --savings-edge: var(--line);
+  --cat-0: #6484a3;
+  --cat-1: #a56778;
+  --cat-2: #967747;
+  --cat-3: #567f73;
+  --cat-4: #97725e;
+  --cat-5: #6d7ea2;
 }
 html { accent-color: var(--gold); }
 body { line-height: 1.55; }
@@ -104,7 +117,7 @@ body { line-height: 1.55; }
 .desktop-sidebar .nav-item { border: 1px solid transparent; min-height: 48px; padding-inline: 12px; }
 .desktop-sidebar .nav-item[aria-current="page"] { border-color: var(--line); }
 .brand-emblem { transform: none; }
-.brand-name { font-family: var(--font-display); font-size: 1.7rem; }
+.brand-name { font-family: var(--font-doracash-wordmark); font-size: 1.7rem; }
 .brand-caption { font-size: .78rem; }
 .page-header {
   grid-template-areas: "heading controls" "lede lede" "companions companions";
@@ -143,7 +156,7 @@ body { line-height: 1.55; }
   align-items: flex-start;
   gap: 10px;
   padding: clamp(19px, 4vw, 34px);
-  border-top: 3px solid var(--red-accent);
+  border-top: 2px solid color-mix(in srgb, var(--gold) 35%, var(--line));
 }
 .balance-main .balance-caption { order: 0; font-size: .86rem; margin: 0; }
 .balance-main :is(.balance-topline, .balance-caption, .balance-amount) { flex: none; }
@@ -251,3 +264,36 @@ body { line-height: 1.55; }
   .category-actions .category-abono { width: 100%; }
   .chat-composer input { padding-inline: 6px; }
 }
+
+/* Soft native-style surfaces; the Doracash wordmark and companions stay unchanged. */
+.app-frame { font-synthesis: none; }
+.page-heading h1 { letter-spacing: -.04em; }
+.balance-amount { font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.brand-emblem, .empty-balance-icon { border-radius: 22%; }
+.empty-balance-icon { transform: none; background: var(--gold-fill); color: var(--gold-ink); }
+.header-controls { border-radius: 18px; }
+.header-controls > button { border-radius: 14px; }
+.field, .material-button { border-radius: 14px; }
+.balance-details .budget-progress { background: color-mix(in srgb, var(--gold) 20%, var(--surface-2)); }
+.material-button[data-variant="primary"]:hover { filter: brightness(1.06); }
+.mobile-navigation, [data-theme="light"] .mobile-navigation {
+  position: sticky;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 40;
+  margin: 8px 12px max(8px, env(safe-area-inset-bottom));
+  border-radius: 23px;
+  background: color-mix(in srgb, var(--nav-bg) 94%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 22px -15px var(--overlay);
+}
+.mobile-navigation .nav-item { border-radius: 17px; }
+.mobile-navigation .nav-item[aria-current="page"] { border-color: transparent; }
+.mobile-navigation .nav-item > span { font-size: clamp(.6rem, 2.45vw, .72rem); }
+@media (max-width: 767px) {
+  .app-main { padding-top: max(19px, env(safe-area-inset-top)); padding-bottom: 28px; }
+  .mobile-nav-track { gap: 2px; }
+  .sheet { border-radius: 25px 25px 0 0; }
+}
+
+.dashboard-home > details { margin-bottom: 12px; }

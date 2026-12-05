@@ -5,6 +5,7 @@ const pages = ["/", "/ahorro", "/historial", "/ia", "/plan"];
 const shellFiles = [
   "/__grok/manifest.webmanifest",
   "/__grok/icon-180.png", "/__grok/icon-192.png", "/__grok/icon-512.png",
+  "/doracash-icons/icon-180.png", "/doracash-icons/icon-192.png", "/doracash-icons/icon-512.png",
   "/mascots/companions.webp", "/favicon.svg", "/favicon.ico", ...buildAssets,
 ];
 const publicFiles = new Set(shellFiles);

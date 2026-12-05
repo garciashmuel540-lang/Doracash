@@ -159,6 +159,9 @@ export function renderInstallPageHtml(template, { host, url } = {}) {
 
 export function renderWebManifest(hostHeader) {
   const name = appNameFromHost(hostHeader);
+  const doracash = name === "Doracash";
+  const iconBase = doracash ? "/doracash-icons" : "/__grok";
+  const themeColor = doracash ? "#171f2b" : "#0b2139";
   return JSON.stringify(
     {
       name,
@@ -167,13 +170,13 @@ export function renderWebManifest(hostHeader) {
       start_url: "/",
       scope: "/",
       display: "standalone",
-      background_color: "#0b2139",
-      theme_color: "#0b2139",
+      background_color: themeColor,
+      theme_color: themeColor,
       icons: [180, 192, 512].map(size => ({
-        src: `/__grok/icon-${size}.png`,
+        src: `${iconBase}/icon-${size}.png`,
         sizes: `${size}x${size}`,
         type: "image/png",
-        purpose: "any",
+        purpose: doracash && size === 512 ? "any maskable" : "any",
       })),
     },
     null,
@@ -186,7 +189,7 @@ export function grokPwaHeadTags(appName = DEFAULT_APP_NAME) {
     ["mobile-web-app-capable", '<meta name="mobile-web-app-capable" content="yes">'],
     ["apple-mobile-web-app-capable", '<meta name="apple-mobile-web-app-capable" content="yes">'],
     ["manifest", '<link rel="manifest" href="/__grok/manifest.webmanifest">'],
-    ["apple-touch-icon", '<link rel="apple-touch-icon" href="/__grok/icon-180.png">'],
+    ["apple-touch-icon", `<link rel="apple-touch-icon" href="${appName === "Doracash" ? "/doracash-icons" : "/__grok"}/icon-180.png">`],
     [
       "apple-mobile-web-app-title",
       `<meta name="apple-mobile-web-app-title" content="${escapeHtml(appName)}">`,
@@ -450,7 +453,7 @@ export function injectGrokPwaHead(html, ctx = {}) {
   const missing = grokPwaHeadTags(appName)
     .filter(([key]) => {
       if (key === "manifest") return !next.includes('href="/__grok/manifest.webmanifest"');
-      if (key === "apple-touch-icon") return !next.includes('href="/__grok/icon-180.png"');
+      if (key === "apple-touch-icon") return !/<link\b[^>]*\brel=["']apple-touch-icon["']/i.test(next);
       return !next.includes(`name="${key}"`);
     })
     .map(([, tag]) => tag);
