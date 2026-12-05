@@ -295,3 +295,5 @@ body { line-height: 1.55; }
   .mobile-nav-track { gap: 2px; }
   .sheet { border-radius: 25px 25px 0 0; }
 }
+
+.dashboard-home > details { margin-bottom: 12px; }
