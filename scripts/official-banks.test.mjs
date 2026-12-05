@@ -5,9 +5,9 @@ import { officialBanks } from "../src/lib/official-banks.ts";
 
 test("bank shortcuts are static official HTTPS destinations in Nicaragua", () => {
   assert.deepEqual(officialBanks.map(b => [b.name, new URL(b.href).origin]), [
-    ["BAC", "https://www.sucursalelectronica.com"],
+    ["BAC", "https://www.baccredomatic.com"],
     ["LAFISE", "https://www.lafise.com"],
-    ["Banpro", "https://bancadigitalv2.banprogrupopromerica.com.ni"],
+    ["Banpro", "https://www.banprogrupopromerica.com.ni"],
   ]);
   for (const bank of officialBanks) {
     const { username, password, search } = new URL(bank.href);

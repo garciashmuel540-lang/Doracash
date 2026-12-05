@@ -2,7 +2,8 @@
 export const officialBanks: ReadonlyArray<{ name: string; href: string; instruction?: string }> = [
   {
     name: "BAC",
-    href: "https://www.sucursalelectronica.com/",
+    href: "https://www.baccredomatic.com/es-ni/personas/bienvenida-banca-en-linea",
+    instruction: "En el sitio oficial, tocá Ingresar.",
   },
   {
     name: "LAFISE",
@@ -11,6 +12,7 @@ export const officialBanks: ReadonlyArray<{ name: string; href: string; instruct
   },
   {
     name: "Banpro",
-    href: "https://bancadigitalv2.banprogrupopromerica.com.ni/apps/OnlineBanking/#/AuthenticationMA/frmLogin",
+    href: "https://www.banprogrupopromerica.com.ni/registro/",
+    instruction: "Elegí Banca Digital o la banca anterior.",
   },
 ];
