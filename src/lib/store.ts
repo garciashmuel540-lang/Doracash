@@ -1,4 +1,4 @@
-import { addMoney, subtractMoney, validAmount, cents, floorShare, INPUT_LIMIT } from "./money.ts";
+import { addMoney, subtractMoney, validAmount, cents, floorShare, INPUT_LIMIT, emptyLafiseRule, postLafiseSavings, lafisePaid, lafiseSource } from "./money.ts";
 import { readSnapshot } from "./snapshot.ts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -70,6 +70,7 @@ type Store = {
   removeGoal: (id: string) => void;
   addToGoal: (id: string, amount: number) => void;
   transferToSavings: (name: string, amount: number) => Undo | null;
+  enableLafiseSavings: (periodId: string, boxGoalId: string, accountGoalId: string) => boolean;
   recoverUnlinkedSavings: (amount: number) => boolean;
   closePeriod: () => void;
   openNext: (copyRecurring?: boolean, archiveOpen?: boolean, completedPeriodId?: string, carry?: number) => void;
@@ -81,7 +82,17 @@ type Store = {
 };
 
 function mapOpen(state: Store, updater: (period: Period) => Period): Partial<Store> {
-  return { periods: state.periods.map(period => period.status === "open" ? updater(period) : period) };
+  let goals = state.goals;
+  const periods = state.periods.map(period => {
+    if (period.status !== "open") return period;
+    const next = updater(period);
+    // Changes unrelated to this rubro must not create or retry automatic postings.
+    if (!next.lafiseSavings || lafisePaid(period) === lafisePaid(next)) return next;
+    const posted = postLafiseSavings(next, goals);
+    goals = posted.goals;
+    return posted.period;
+  });
+  return goals === state.goals ? { periods } : { periods, goals };
 }
 
 function withItems(period: Period, itemId: string, updater: (item: LineItem) => LineItem): Period {
@@ -557,6 +568,24 @@ export const useFinance = create<Store>()(
         };
       },
 
+      enableLafiseSavings: (periodId, boxGoalId, accountGoalId) => {
+        const state = get();
+        const active = openPeriod(state);
+        const source = state.periods.find(p => p.id === periodId);
+        if (!active || active.lafiseSavings || !source || source.lafiseSavings ||
+            boxGoalId === accountGoalId || ![boxGoalId, accountGoalId].every(id => state.goals.some(g => g.id === id))) return false;
+        const matching = lafiseSource(source);
+        if (!matching || (source !== active && lafisePaid(active) > 0)) return false;
+        const seed = emptyLafiseRule({ boxGoalId, accountGoalId });
+        const posted = postLafiseSavings({ ...source, lafiseSavings: { ...seed, categoryId: matching.id } }, state.goals);
+        if (lafisePaid(source) > 0 && posted.goals === state.goals) return false;
+        set({
+          goals: posted.goals,
+          periods: state.periods.map(p => p === source ? posted.period : p === active ? { ...p, lafiseSavings: seed } : p),
+        });
+        return true;
+      },
+
       recoverUnlinkedSavings: (amount) => {
         const state = get();
         const period = openPeriod(state);
@@ -611,6 +640,8 @@ export const useFinance = create<Store>()(
                 income: 0,
                 openingBalance: carry, openingCash,
                 sundays: lastClosed?.sundays ? { ...lastClosed.sundays, excluded: [] } : undefined,
+                lafiseSavings: lastClosed?.lafiseSavings && [lastClosed.lafiseSavings.boxGoalId, lastClosed.lafiseSavings.accountGoalId]
+                  .every(id => state.goals.some(g => g.id === id)) ? emptyLafiseRule(lastClosed.lafiseSavings) : undefined,
                 categories: defaultCategories,
                 status: 'open',
                 setAside: 0,

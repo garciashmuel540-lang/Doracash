@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addMoney, cents, subtractMoney, roundMoney, dailyAllowance, goalProgress, percent, readAmount, formatMoney, spendingAdvice, afterTransfer, currentBalances, totalBalance, depositToReview, savingsTotals, exportRubroRows, normalizePlan } from "./money.ts";
+import { addMoney, cents, subtractMoney, roundMoney, dailyAllowance, goalProgress, percent, readAmount, formatMoney, spendingAdvice, afterTransfer, currentBalances, totalBalance, depositToReview, savingsTotals, splitQuincenalSavings, exportRubroRows, normalizePlan } from "./money.ts";
 import { categoryDueDate, dayAfterPeriod, nextQuincena, todayInManagua, type Period } from "./finance.ts";
 import { inPeriod, forecast, parseExpense } from "./daily.ts";
 import { readSnapshot } from "./snapshot.ts";
@@ -61,6 +61,18 @@ test("CSV conserva pagos de distintas fuentes y ahorro acumula solamente abonos 
   assert.deepEqual(exportRubroRows(paid)[1].slice(3), [100,60.02,39.98,"Efectivo","",20.01,40.01]);
   assert.deepEqual(currentBalances(paid), {account:59.99,cash:-20.01});
   assert.equal(savingsTotals([{...paid,status:"closed"},{...p,categories:[{...category,paidAmount:0}]}],[]).total,60.02);
+});
+
+test("el reparto quincenal pone el excedente en la cuenta y conserva cada centavo", () => {
+  assert.deepEqual(splitQuincenalSavings(0, 1500), { toBox: 0, toAccount: 0 });
+  assert.deepEqual(splitQuincenalSavings(1200, 1500), { toBox: 1200, toAccount: 0 });
+  assert.deepEqual(splitQuincenalSavings(1500, 1500), { toBox: 1500, toAccount: 0 });
+  const first = splitQuincenalSavings(1425.75, 1500)!;
+  const second = splitQuincenalSavings(addMoney(1425.75, 195.25), 1500)!;
+  assert.deepEqual(second, { toBox: 1500, toAccount: 121 });
+  assert.equal(addMoney(subtractMoney(second.toBox, first.toBox), second.toAccount), 195.25);
+  assert.equal(splitQuincenalSavings(-1, 1500), null);
+  assert.equal(splitQuincenalSavings(1500.001, 1500), null);
 });
 
 test("el calendario aplica el conteo una vez y descuenta sólo lo pendiente", () => {

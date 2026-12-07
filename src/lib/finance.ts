@@ -38,6 +38,14 @@ export type Contribution = {
   amount: number;
 };
 
+export type LafiseSavingsRule = {
+  categoryId?: string;
+  boxGoalId: string;
+  accountGoalId: string;
+  toBox: number;
+  toAccount: number;
+};
+
 export type Period = {
   id: string;
   start: string;
@@ -47,6 +55,7 @@ export type Period = {
   status: "open" | "closed";
   setAside: number;
   contributions: Contribution[];
+  lafiseSavings?: LafiseSavingsRule;
   closedAt?: string;
   movements?: Movement[];
   reconciliation?: Reconciliation;

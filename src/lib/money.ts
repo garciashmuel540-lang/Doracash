@@ -1,5 +1,5 @@
 // JSON values remain in córdobas for compatibility. All arithmetic uses integer centavos.
-import type { Category, Contribution, Goal, LineItem, MoneyLocation, Period, Role } from "./finance.ts";
+import type { Category, Contribution, Goal, LafiseSavingsRule, LineItem, MoneyLocation, Period, Role } from "./finance.ts";
 import type { BalanceCheck, Balances, Movement, Reconciliation } from "./daily.ts";
 
 export const INPUT_LIMIT = 100_000_000;
@@ -101,12 +101,69 @@ export function roleAmount(p: Period, role: Role) {
 export const periodExpenses = (p: Period) => addMoney(roleAmount(p, "need"), roleAmount(p, "debt"));
 export const budgetSurplus = (p: Period, reserve: number) => budgetMargin(p.income, p.openingBalance ?? 0,
   roleAmount(p, "need"), roleAmount(p, "debt"), addMoney(roleAmount(p, "life"), p.setAside), reserve);
+// Distribute the total already paid in one quincena, not each individual installment.
+export function splitQuincenalSavings(paid: number, boxLimit: number) {
+  if (!validAmount(paid) || !validAmount(boxLimit)) return null;
+  const toBox = Math.min(paid, boxLimit);
+  return { toBox, toAccount: subtractMoney(paid, toBox) };
+}
+
+export const LAFISE_BOX_LIMIT = 1500;
+export const LAFISE_CATEGORY = "Cajita de ahorros LAFISE";
+export const LAFISE_ACCOUNT = "Cuenta de ahorros LAFISE";
+export const normalizeSavingsName = (name: string) => name.normalize("NFD")
+  .replace(/\p{Diacritic}/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
+
+function paidSavings(category: Category) {
+  return sumMoney(splitPayment(category)
+    .filter(({ item }) => (item.roleOverride ?? category.role) === "life").map(({ paid }) => paid));
+}
+
+export function lafiseSource(period: Period | undefined) {
+  if (!period) return undefined;
+  const bound = period.lafiseSavings?.categoryId;
+  if (bound) return period.categories.find(c => c.id === bound);
+  const matches = period.categories.filter(c => normalizeSavingsName(c.name) === normalizeSavingsName(LAFISE_CATEGORY));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+export function lafisePaid(period: Period | undefined) {
+  const source = lafiseSource(period);
+  return source ? paidSavings(source) : 0;
+}
+
+export function emptyLafiseRule(rule: Pick<LafiseSavingsRule, "boxGoalId" | "accountGoalId">): LafiseSavingsRule {
+  return { boxGoalId: rule.boxGoalId, accountGoalId: rule.accountGoalId, toBox: 0, toAccount: 0 };
+}
+
+// Atomically calculate deltas on the two account balances from the cumulative paid amount.
+export function postLafiseSavings(period: Period, goals: Goal[]) {
+  const rule = period.lafiseSavings;
+  if (!rule || rule.boxGoalId === rule.accountGoalId) return { period, goals };
+  const box = goals.find(g => g.id === rule.boxGoalId);
+  const account = goals.find(g => g.id === rule.accountGoalId);
+  if (!box || !account) return { period, goals };
+  const next = splitQuincenalSavings(lafisePaid(period), LAFISE_BOX_LIMIT);
+  if (!next) return { period, goals };
+  if (next.toBox === rule.toBox && next.toAccount === rule.toAccount) return { period, goals };
+  // If the user has since withdrawn or manually reduced a balance, undo never creates a negative balance.
+  const boxSaved = Math.max(0, addMoney(box.saved, next.toBox, -rule.toBox));
+  const accountSaved = Math.max(0, addMoney(account.saved, next.toAccount, -rule.toAccount));
+  if (!validAmount(boxSaved) || !validAmount(accountSaved)) return { period, goals };
+  return {
+    period: { ...period, lafiseSavings: { ...rule, categoryId: rule.categoryId ?? lafiseSource(period)?.id, ...next } },
+    goals: goals.map(g => g === box ? { ...g, saved: boxSaved } : g === account ? { ...g, saved: accountSaved } : g),
+  };
+}
+
 export function savingsTotals(periods: Period[], goals: Goal[]) {
   const accounts = sumMoney(goals.map(g => g.saved));
-  const rubros = sumMoney(periods.flatMap(p => p.categories.flatMap(c => splitPayment(c)
-    .filter(({ item }) => (item.roleOverride ?? c.role) === "life").map(({ paid }) => paid))));
+  const grossRubros = sumMoney(periods.flatMap(p => p.categories.map(paidSavings)));
+  const boxRecorded = sumMoney(periods.map(p => Math.min(lafisePaid(p), p.lafiseSavings?.toBox ?? 0)));
+  const accountRecorded = sumMoney(periods.map(p => Math.min(
+    Math.max(0, subtractMoney(lafisePaid(p), p.lafiseSavings?.toBox ?? 0)), p.lafiseSavings?.toAccount ?? 0)));
+  const rubros = subtractMoney(grossRubros, boxRecorded, accountRecorded);
   const unlinked = sumMoney(periods.map(unlinkedSavings));
-  return { accounts, rubros, unlinked, total: addMoney(accounts, rubros, unlinked) };
+  return { accounts, rubros, boxRecorded, unlinked, total: addMoney(accounts, rubros, unlinked) };
 }
 export function monthExpenseEstimate(period: Period, periods: Period[]) {
   const siblings = periods.filter(p => p.start.slice(0, 7) === period.start.slice(0, 7));
