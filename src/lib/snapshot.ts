@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { validAmount, readAmount, subtractMoney, sumMoney, roundMoney, categoryTotal } from "./money.ts";
+import { validAmount, readAmount, subtractMoney, sumMoney, roundMoney, categoryTotal, LAFISE_BOX_LIMIT } from "./money.ts";
 import { validDate } from "./daily.ts";
 import type { Period } from "./finance.ts";
 
@@ -36,6 +36,9 @@ const check = z.object({ date, counted: z.object({ account: signed, cash: amount
 const period = z.object({
   id, start: periodDate, end: periodDate, status: z.enum(["open","closed"]), income: amount,
   setAside: amount.default(0), contributions: z.array(z.object({ goalId: id, amount })).default([]), categories: z.array(category),
+  lafiseSavings: z.object({
+    categoryId: id.optional(), boxGoalId: id, accountGoalId: id, toBox: amount, toAccount: amount,
+  }).refine(rule => rule.boxGoalId !== rule.accountGoalId && rule.toBox <= LAFISE_BOX_LIMIT).optional(),
   openingBalance: amount.optional(), openingCash: aggregate.optional(), closingSundayReserve: aggregate.nonnegative().optional(),
   carriedOut: amount.optional(), closedAt: z.string().optional(), incomeReceivedOn: date.optional(), payday: date.optional(),
   movements: z.array(movement).optional(), sundays: z.object({ fare: amount, food: amount, excluded: z.array(date) }).optional(),

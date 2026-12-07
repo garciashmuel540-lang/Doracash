@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { currentSundayReserve, allPaymentsComplete, categoryPendingAmount, deferredPaymentsTotal, pendingMoneyLocations, periodExpenses, roleAmount, categoriesForNextPeriod, estimatedBankBalance, periodSurplus, type Period } from "./finance.ts";
 import { balanceFlow, currentBalances, depositToReview, duplicateIds, expectedBalances, forecast, parseExpense, repeatedCharges, todayInManagua } from "./daily.ts";
 import { validPeriodSnapshot as validDailyFields } from "./snapshot.ts";
+import { savingsTotals, LAFISE_CATEGORY, LAFISE_ACCOUNT } from "./money.ts";
 const records = new Map<string, string>();
 Object.defineProperty(globalThis, "window", { configurable: true, value: {
   localStorage: {
@@ -543,4 +544,59 @@ test("mover el primer abono después del conteo conserva solo el segundo en la b
   assert.equal(get().editMovement(p.id, payments[0], { ...payments[0], date: today }), null);
   assert.equal(current().reconciliation!.first.flow.account, 960);
   assert.deepEqual(currentBalances(current()), { cash: 0, account: 840 });
+});
+
+test("LAFISE reclasifica el ahorro sin duplicarlo y revierte los abonos editados", async () => {
+  const base: Period = { ...start(), income: 9000, categories: [
+    { ...current().categories[0], id: "box-rubro", name: LAFISE_CATEGORY, role: "life",
+      paidAmount: 1575.25, items: [{ id: "box-item", name: "Abono", amount: 1900, max: 1900 }] },
+  ] };
+  const goals = [
+    { id: "box", name: LAFISE_CATEGORY, target: 999999, saved: 3000, kind: "custom" as const },
+    { id: "account", name: LAFISE_ACCOUNT, target: 999999, saved: 825.01, kind: "custom" as const },
+  ];
+  useFinance.setState({ periods: [base], goals });
+  const totalBefore = savingsTotals([base], goals).total;
+  const cashBefore = currentBalances(base);
+  assert.equal(get().enableLafiseSavings(base.id, "box", "box"), false);
+  assert.ok(get().enableLafiseSavings(base.id, "box", "account"));
+  assert.deepEqual(get().goals.map(g => g.saved), [4500, 900.26]);
+  assert.equal(savingsTotals(get().periods, get().goals).total, totalBefore);
+  assert.equal(savingsTotals(get().periods, get().goals).boxRecorded, 1500);
+  assert.deepEqual(currentBalances(current()), cashBefore);
+  assert.equal(get().enableLafiseSavings(base.id, "box", "account"), false);
+  const undo = get().setCategoryPayment("box-rubro", 1400);
+  assert.deepEqual(get().goals.map(g => g.saved), [4400, 825.01]);
+  assert.ok(undo?.());
+  assert.deepEqual(get().goals.map(g => g.saved), [4500, 900.26]);
+  await useFinance.persist.rehydrate();
+  assert.equal(current().lafiseSavings?.toAccount, 75.25);
+  get().renameCategory("box-rubro", "Nombre editado");
+  assert.equal(savingsTotals(get().periods, get().goals).total, totalBefore);
+  get().renameCategory("box-rubro", LAFISE_CATEGORY);
+  get().closePeriod();
+  get().openNext();
+  const newPeriod = get().periods.find(p => p.status === "open")!;
+  assert.deepEqual(newPeriod.lafiseSavings, { boxGoalId: "box", accountGoalId: "account", toBox: 0, toAccount: 0 });
+  assert.deepEqual(get().goals.map(g => g.saved), [4500, 900.26]);
+  assert.equal(savingsTotals(get().periods, get().goals).total, totalBefore);
+});
+
+test("LAFISE no toma otro rubro, no duplica nombres y no procesa quincenas históricas indiscriminadamente", () => {
+  const base = start();
+  const matching = { ...base.categories[0], name: LAFISE_CATEGORY, role: "life" as const, paid: true };
+  const older = { ...base, id: "older", status: "closed" as const, categories: [matching] };
+  const duplicate = { ...matching, id: "duplicate", items: [{ ...matching.items[0], id: "duplicate-item" }] };
+  const goals = [
+    { id: "box", name: LAFISE_CATEGORY, target: 999999, saved: 3000, kind: "custom" as const },
+    { id: "account", name: LAFISE_ACCOUNT, target: 999999, saved: 800, kind: "custom" as const },
+  ];
+  useFinance.setState({ periods: [older, { ...base, categories: [matching, duplicate] }], goals });
+  assert.equal(get().enableLafiseSavings(base.id, "box", "account"), false);
+  useFinance.setState({ periods: [older, base], goals });
+  assert.ok(get().enableLafiseSavings(older.id, "box", "account"));
+  assert.equal(get().goals[0].saved, 3200);
+  assert.ok(get().setCategoryPayment("food", "full"));
+  assert.equal(get().goals[0].saved, 3200);
+  assert.equal(get().periods.find(p => p.status === "open")?.lafiseSavings?.toBox, 0);
 });
