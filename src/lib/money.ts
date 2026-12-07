@@ -292,7 +292,20 @@ export function expectedBalances(first: BalanceCheck, flow: Balances): Balances 
 
 export function currentBalances(period: Period): Balances {
   const flow = balanceFlow(period);
-  return period.reconciliation ? expectedBalances(period.reconciliation.first, flow) : flow;
+  const first = period.reconciliation?.first;
+  return first && first.basis !== "book" ? expectedBalances(first, flow) : flow;
+}
+
+export function expectedAtCheck(record: Reconciliation, check: BalanceCheck = record.last) {
+  return check.basis === "book" ? check.flow : expectedBalances(record.first, check.flow);
+}
+
+export function balanceComparison(expected: Balances, actual: Balances) {
+  const cash = subtractMoney(actual.cash, expected.cash);
+  const account = subtractMoney(actual.account, expected.account);
+  const total = addMoney(cash, account);
+  const status = total !== 0 ? "different" : cash !== 0 || account !== 0 ? "offset" : "balanced";
+  return { cash, account, total, status };
 }
 
 // Older counts only recorded the day. New counts also distinguish transfers on the same day.

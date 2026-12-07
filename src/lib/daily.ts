@@ -2,7 +2,7 @@ import type { MoneyLocation, Period } from "./finance.ts";
 import { categoryDueDate, currentSundayReserve, dayAfterPeriod } from "./finance.ts";
 import { categoryPendingAmount, sundayBudget, totalBalance, currentBalances, dailyAllowance, availableAfterCount, sumMoney,
   subtractMoney, readAmount } from "./money.ts";
-export { afterTransfer, paymentSources, balanceFlow, totalBalance, expectedBalances, currentBalances, reconciliationAdjustment,
+export { afterTransfer, paymentSources, balanceFlow, totalBalance, expectedBalances, expectedAtCheck, balanceComparison, currentBalances, reconciliationAdjustment,
   updatePaycheckChecks, updateCategoryChecks, updateTransferChecks, worsensOverdraft, depositToReview, dailyAllowance, exportRubroRows } from "./money.ts";
 
 export type Movement = {
@@ -18,11 +18,11 @@ export type Movement = {
 };
 
 export type Balances = Record<MoneyLocation, number>;
-export type BalanceCheck = { date: string; counted: Balances; flow: Balances; incomeAtCount?: number; movementIds?: string[] };
+export type BalanceCheck = { date: string; counted: Balances; flow: Balances; incomeAtCount?: number; movementIds?: string[]; basis?: "book" };
 export type Reconciliation = { first: BalanceCheck; last: BalanceCheck; earlierComparisons?: BalanceCheck[] };
 
 export function hasComparison(record: Reconciliation) {
-  if (record.earlierComparisons !== undefined) return true;
+  if (record.last.basis === "book" || record.earlierComparisons !== undefined) return true;
   const { first, last } = record;
   return first.date !== last.date || first.counted.cash !== last.counted.cash ||
     first.counted.account !== last.counted.account || first.flow.cash !== last.flow.cash ||

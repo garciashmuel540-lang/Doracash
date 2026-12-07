@@ -41,7 +41,7 @@ type Store = {
   undoMovement: (periodId: string, id: string) => boolean;
   correctDepositToWithdrawal: (periodId: string, movement: Movement) => boolean;
   recordTransfer: (periodId: string, from: MoneyLocation, amount: number) => Movement | null;
-  checkBalances: (periodId: string, counted: Balances, edit?: "first" | "last") => boolean;
+  checkBalances: (periodId: string, counted: Balances, edit?: "first" | "last", basis?: "book" | "legacy") => boolean;
   removeLastCheck: (periodId: string) => boolean;
   setPayday: (periodId: string, date: string) => boolean;
   periods: Period[];
@@ -344,7 +344,7 @@ export const useFinance = create<Store>()(
         return get().editMovement(periodId, movement, { ...movement, location: "account", name: "Retiro de efectivo" }) === null;
       },
 
-      checkBalances: (periodId, counted, edit) => {
+      checkBalances: (periodId, counted, edit, basis = "book") => {
         const state = get();
         const period = openPeriod(state);
         if (period?.id !== periodId || !validAmount(counted.account, true) || !validAmount(counted.cash)) return false;
@@ -352,12 +352,16 @@ export const useFinance = create<Store>()(
         if (edit) {
           if (!record) return false;
           const corrected = { ...record[edit], counted: { ...counted } };
-          const updated = hasComparison(record)
-            ? { ...record, earlierComparisons: record.earlierComparisons ?? [], [edit]: corrected }
-            : { first: corrected, last: corrected };
+          const updated = record.first === record.last ||
+            (record.first.basis === "book" && !record.earlierComparisons?.length && record.last.basis === "book")
+            ? { first: corrected, last: corrected }
+            : hasComparison(record)
+              ? { ...record, earlierComparisons: record.earlierComparisons ?? [], [edit]: corrected }
+              : { first: corrected, last: corrected };
           set(mapOpen(state, p => ({ ...p, reconciliation: updated })));
         } else {
           const check = { date: todayInManagua(), counted: { ...counted }, flow: balanceFlow(period), incomeAtCount: period.income,
+            ...(basis === "book" && { basis: "book" as const }),
             movementIds: (period.movements ?? []).map(m => m.id) };
           const updated = record ? { first: record.first, last: check, earlierComparisons: hasComparison(record)
             ? [...(record.earlierComparisons ?? []), record.last] : [] } : { first: check, last: check };
@@ -374,7 +378,8 @@ export const useFinance = create<Store>()(
         const earlier = record.earlierComparisons ?? [];
         const last = earlier.at(-1);
         const reconciliation = last ? { first: record.first, last, earlierComparisons: earlier.slice(0, -1) }
-          : hasComparison(record) ? { first: record.first, last: record.first } : undefined;
+          : record.first.basis !== "book" && hasComparison(record)
+            ? { first: record.first, last: record.first } : undefined;
         set(mapOpen(state, p => ({ ...p, reconciliation })));
         return true;
       },

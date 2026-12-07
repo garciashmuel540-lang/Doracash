@@ -32,7 +32,7 @@ const movement = z.object({
   return m.before !== undefined && m.after !== undefined && m.amount === subtractMoney(m.after, m.before);
 });
 const check = z.object({ date, counted: z.object({ account: signed, cash: amount }),
-  flow: z.object({ account: aggregate, cash: aggregate }), incomeAtCount: amount.optional(), movementIds: z.array(id).optional() });
+  flow: z.object({ account: aggregate, cash: aggregate }), incomeAtCount: amount.optional(), movementIds: z.array(id).optional(), basis: z.literal("book").optional() });
 const period = z.object({
   id, start: periodDate, end: periodDate, status: z.enum(["open","closed"]), income: amount,
   setAside: amount.default(0), contributions: z.array(z.object({ goalId: id, amount })).default([]), categories: z.array(category),

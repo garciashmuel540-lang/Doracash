@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { currentSundayReserve, allPaymentsComplete, categoryPendingAmount, deferredPaymentsTotal, pendingMoneyLocations, periodExpenses, roleAmount, categoriesForNextPeriod, estimatedBankBalance, periodSurplus, type Period } from "./finance.ts";
-import { balanceFlow, currentBalances, depositToReview, duplicateIds, expectedBalances, forecast, parseExpense, repeatedCharges, todayInManagua } from "./daily.ts";
+import { balanceFlow, currentBalances, balanceComparison, expectedAtCheck, depositToReview, duplicateIds, expectedBalances, forecast, parseExpense, repeatedCharges, todayInManagua } from "./daily.ts";
 import { validPeriodSnapshot as validDailyFields } from "./snapshot.ts";
 import { savingsTotals, LAFISE_CATEGORY, LAFISE_ACCOUNT } from "./money.ts";
 const records = new Map<string, string>();
@@ -23,6 +23,8 @@ function start(): Period {
 }
 const get = () => useFinance.getState();
 const current = () => get().periods[0];
+const legacyCheck = (id: string, counted: { cash: number; account: number }, edit?: "first" | "last") =>
+  get().checkBalances(id, counted, edit, "legacy");
 const input = { amount: 80, name: "Almuerzo", date: today, location: "cash" as const };
 
 test("quick expense is paid once, reversible, nonrecurring and duplicate-aware", () => {
@@ -61,13 +63,13 @@ test("planned payment respects the budget, prevents overpayment and protects lat
 
 test("reconciliation keeps a stable baseline, respects transfers and preserves discrepancies after reload", async () => {
   start();
-  assert.ok(get().checkBalances("test", { account: 900, cash: 150 }));
+  assert.ok(legacyCheck("test", { account: 900, cash: 150 }));
   get().recordExpense("test", input, false);
   const transfer = get().recordTransfer("test", "account", 200)!;
   const baseline = current().reconciliation!.first;
   assert.deepEqual(expectedBalances(baseline, balanceFlow(current())), { account: 700, cash: 270 });
   assert.equal(periodSurplus(current()), 720);
-  get().checkBalances("test", { account: 700, cash: 260 });
+  legacyCheck("test", { account: 700, cash: 260 });
   const backup = JSON.parse(JSON.stringify({ periods: [current()], goals: [], theme: "dark" }));
   assert.equal(sanitizeData(backup), true);
   get().importFinance(backup);
@@ -84,7 +86,7 @@ test("retiro y depósito mueven exactamente el monto disponible entre saldos y c
   useFinance.setState({ periods: [p] });
   const initial = { cash: 0, account: 6337.93 };
   assert.deepEqual(currentBalances(current()), initial);
-  get().checkBalances(p.id, initial);
+  legacyCheck(p.id, initial);
   const free = periodSurplus(current());
   assert.equal(get().recordTransfer(p.id, "cash", 1915), null);
   assert.equal(get().recordTransfer(p.id, "account", 6400), null);
@@ -102,7 +104,7 @@ test("retiro y depósito mueven exactamente el monto disponible entre saldos y c
 test("un depósito anterior en sentido equivocado se puede deshacer sin cambiar el conteo", () => {
   const p = { ...start(), income: 6337.93 };
   useFinance.setState({ periods: [p] });
-  get().checkBalances(p.id, { cash: 0, account: 6337.93 });
+  legacyCheck(p.id, { cash: 0, account: 6337.93 });
   const record = current().reconciliation;
   useFinance.setState({ periods: [{ ...current(), movements: [{ id: "original", kind: "transfer",
     name: "Depósito a cuenta", date: today, location: "cash", amount: 1915 }] }] });
@@ -164,14 +166,14 @@ test("changing a rubro's source keeps previous payments in their original locati
 
 test("saved counts can be corrected and deleted after exiting, preserving the original flow and expenses", async () => {
   start();
-  get().checkBalances("test", { cash: 300, account: 500 });
+  legacyCheck("test", { cash: 300, account: 500 });
   get().recordExpense("test", input, false);
-  get().checkBalances("test", { cash: 200, account: 500 });
-  get().checkBalances("test", { cash: 201, account: 500 });
+  legacyCheck("test", { cash: 200, account: 500 });
+  legacyCheck("test", { cash: 201, account: 500 });
   await useFinance.persist.rehydrate();
-  get().checkBalances("test", { cash: 310, account: 500 }, "first");
+  legacyCheck("test", { cash: 310, account: 500 }, "first");
   assert.equal(expectedBalances(current().reconciliation!.first, balanceFlow(current())).cash, 230);
-  get().checkBalances("test", { cash: 230, account: 500 }, "last");
+  legacyCheck("test", { cash: 230, account: 500 }, "last");
   assert.equal(current().reconciliation!.last.counted.cash, 230);
   assert.ok(get().removeLastCheck("test"));
   assert.equal(current().reconciliation!.last.counted.cash, 200);
@@ -336,13 +338,13 @@ test("editar, deshacer y restaurar un traslado anterior al conteo conserva el di
   start();
   const m = get().recordTransfer("test", "account", 300)!;
   const counted = { account: 700, cash: 300 };
-  get().checkBalances("test", counted);
+  legacyCheck("test", counted);
   const edit = { ...m, amount: 280 };
   assert.equal(get().editMovement("test", m, edit), null);
   assert.deepEqual(currentBalances(current()), counted);
   const later = get().recordTransfer("test", "cash", 50)!;
   const next = { account: 750, cash: 250 };
-  get().checkBalances("test", next);
+  legacyCheck("test", next);
   assert.ok(get().undoMovement("test", m.id));
   assert.deepEqual(currentBalances(current()), next);
   assert.ok(get().restoreMovement("test", m.id));
@@ -373,18 +375,18 @@ test("el pago recibido antes del primer conteo y sus correcciones se contabiliza
   const p = { ...start(), income: 0 };
   useFinance.setState({ periods: [p] });
   const counted = { cash: 200, account: 800 };
-  get().checkBalances(p.id, counted);
+  legacyCheck(p.id, counted);
   const prior = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
   assert.ok(get().savePaycheck(p.id, 1000, prior));
   assert.deepEqual(currentBalances(current()), counted);
   assert.ok(get().savePaycheck(p.id, 950, prior));
   assert.deepEqual(currentBalances(current()), counted);
   start();
-  get().checkBalances(p.id, counted);
+  legacyCheck(p.id, counted);
   assert.ok(get().savePaycheck(p.id, 950, today));
   assert.deepEqual(currentBalances(current()), counted);
   useFinance.setState({ periods: [p] });
-  get().checkBalances(p.id, counted);
+  legacyCheck(p.id, counted);
   assert.ok(get().savePaycheck(p.id, 1000, today));
   assert.deepEqual(currentBalances(current()), { cash: 200, account: 1800 });
 });
@@ -394,7 +396,7 @@ test("anotar un gasto de ayer después de contar hoy no vuelve a descontarlo; el
   const p = { ...start(), start: yesterday };
   useFinance.setState({ periods: [p] });
   const counted = { cash: 250, account: 700 };
-  get().checkBalances(p.id, counted);
+  legacyCheck(p.id, counted);
   const m = get().recordExpense(p.id, { ...input, date: yesterday }, false);
   assert.ok(typeof m === "object");
   assert.deepEqual(currentBalances(current()), counted);
@@ -409,7 +411,7 @@ test("anotar un gasto de ayer después de contar hoy no vuelve a descontarlo; el
 
 test("un depósito incorrecto posterior a un conteo nuevo del mismo día se identifica y corrige", () => {
   start();
-  get().checkBalances("test", { cash: 0, account: 1000 });
+  legacyCheck("test", { cash: 0, account: 1000 });
   const m = { id: "mal", date: today, kind: "transfer" as const, name: "Depósito a cuenta", location: "cash" as const, amount: 150 };
   useFinance.setState({ periods: [{ ...current(), movements: [m] }] });
   assert.ok(depositToReview(current()));
@@ -431,7 +433,7 @@ test("guardar el mismo plan dos veces no duplica la meta", () => {
 
 test("el cierre respeta el conteo, preserva ambas fuentes y rechaza un traslado fuera de periodo", () => {
   start();
-  get().checkBalances("test",{cash:200.25,account:599.75});
+  legacyCheck("test",{cash:200.25,account:599.75});
   get().openNext(false,true,undefined,800.01);
   assert.equal(get().periods.length,1);
   get().openNext(false,true,undefined,800);
@@ -479,7 +481,7 @@ test("el manifiesto de producción identifica Doracash y sus tres iconos instala
 test("el arrastre con una fuente en rojo usa únicamente la fuente positiva", () => {
   for (const [cash, account, openingCash] of [[-50, 450, 0], [450, -50, 400]]) {
     const p = start();
-    assert.ok(get().checkBalances(p.id, { cash: Math.max(cash, 0), account }));
+    assert.ok(legacyCheck(p.id, { cash: Math.max(cash, 0), account }));
     if (cash < 0) {
       get().setCategoryMoneyLocation("food", "cash");
       assert.ok(get().setCategoryPayment("food", -cash));
@@ -508,14 +510,14 @@ test("un compromiso nuevo reduce el apartado existente y la contribución a la m
 test("cambiar de origen y abonar tras el conteo conserva los abonos heredados", () => {
   const p = start();
   useFinance.setState({ periods: [{ ...p, categories: [{ ...p.categories[0], paidAmount: 70 }] }] });
-  assert.ok(get().checkBalances(p.id, { account: 900, cash: 110 }));
+  assert.ok(legacyCheck(p.id, { account: 900, cash: 110 }));
   const first = current().reconciliation!.first;
   get().setCategoryMoneyLocation("food", "cash");
   assert.ok(get().setCategoryPayment("food", 120));
   assert.ok(get().setItemAmount("i", 240));
   assert.deepEqual(current().reconciliation!.first, first);
   assert.deepEqual(currentBalances(current()), { cash: 60, account: 900 });
-  assert.ok(get().checkBalances(p.id, { account: 900, cash: 60 }));
+  assert.ok(legacyCheck(p.id, { account: 900, cash: 60 }));
   get().setCategoryMoneyLocation("food", "account");
   assert.ok(get().setCategoryPayment("food", 150));
   assert.deepEqual(current().reconciliation!.last.flow, { cash: -50, account: 930 });
@@ -599,4 +601,46 @@ test("LAFISE no toma otro rubro, no duplica nombres y no procesa quincenas hist�
   assert.ok(get().setCategoryPayment("food", "full"));
   assert.equal(get().goals[0].saved, 3200);
   assert.equal(get().periods.find(p => p.status === "open")?.lafiseSavings?.toBox, 0);
+});
+
+test("la primera conciliación compara contra los registros y no modifica el saldo esperado", async () => {
+  const p = start();
+  assert.ok(get().recordTransfer(p.id, "account", 250));
+  assert.ok(get().setCategoryPayment("food", "full"));
+  const expected = { cash: 250, account: 550 };
+  assert.deepEqual(currentBalances(current()), expected);
+  const counted = { cash: 350, account: 450 };
+  assert.ok(get().checkBalances(p.id, counted));
+  let record = current().reconciliation!;
+  assert.deepEqual(expectedAtCheck(record), expected);
+  assert.deepEqual(balanceComparison(expectedAtCheck(record), record.last.counted), { cash: 100, account: -100, total: 0, status: "offset" });
+  assert.deepEqual(currentBalances(current()), expected);
+  await useFinance.persist.rehydrate();
+  assert.equal(current().reconciliation?.last.basis, "book");
+  assert.ok(get().checkBalances(p.id, { cash: 250, account: 550 }, "last"));
+  record = current().reconciliation!;
+  assert.equal(balanceComparison(expectedAtCheck(record), record.last.counted).status, "balanced");
+  assert.deepEqual(currentBalances(current()), expected);
+  assert.ok(get().removeLastCheck(p.id));
+  assert.equal(current().reconciliation, undefined);
+});
+
+test("una comparación nueva usa los registros aunque exista un conteo inicial previo", () => {
+  const p = start();
+  assert.ok(legacyCheck(p.id, { cash: 250, account: 650 }));
+  const oldAnchor = currentBalances(current());
+  assert.ok(get().checkBalances(p.id, { cash: 0, account: 980 }));
+  const record = current().reconciliation!;
+  assert.deepEqual(expectedAtCheck(record), { cash: 0, account: 1000 });
+  assert.deepEqual(balanceComparison(expectedAtCheck(record), record.last.counted), { cash: 0, account: -20, total: -20, status: "different" });
+  assert.deepEqual(currentBalances(current()), oldAnchor);
+  assert.ok(get().removeLastCheck(p.id));
+  assert.deepEqual(current().reconciliation?.last.counted, { cash: 250, account: 650 });
+});
+
+test("la diferencia neta no oculta los faltantes y sobrantes parciales", () => {
+  assert.deepEqual(balanceComparison({ cash: 100.01, account: 200 }, { cash: 120.11, account: 175.88 }),
+    { cash: 20.1, account: -24.12, total: -4.02, status: "different" });
+  assert.deepEqual(balanceComparison({ cash: 100, account: 200 }, { cash: 75, account: 225 }),
+    { cash: -25, account: 25, total: 0, status: "offset" });
 });
