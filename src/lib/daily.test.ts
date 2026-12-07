@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { currentSundayReserve, allPaymentsComplete, categoryPendingAmount, deferredPaymentsTotal, pendingMoneyLocations, periodExpenses, roleAmount, categoriesForNextPeriod, estimatedBankBalance, periodSurplus, type Period } from "./finance.ts";
 import { balanceFlow, currentBalances, balanceComparison, expectedAtCheck, depositToReview, duplicateIds, expectedBalances, forecast, parseExpense, repeatedCharges, todayInManagua } from "./daily.ts";
 import { validPeriodSnapshot as validDailyFields } from "./snapshot.ts";
-import { savingsTotals, LAFISE_CATEGORY, LAFISE_ACCOUNT } from "./money.ts";
+import { savingsTotals, LAFISE_CATEGORY, LAFISE_ACCOUNT, quincenaCashPlan } from "./money.ts";
 const records = new Map<string, string>();
 Object.defineProperty(globalThis, "window", { configurable: true, value: {
   localStorage: {
@@ -643,4 +643,33 @@ test("la diferencia neta no oculta los faltantes y sobrantes parciales", () => {
     { cash: 20.1, account: -24.12, total: -4.02, status: "different" });
   assert.deepEqual(balanceComparison({ cash: 100, account: 200 }, { cash: 75, account: 225 }),
     { cash: -25, account: 25, total: 0, status: "offset" });
+});
+
+test("el reparto previsto usa los mismos pendientes por lugar y separa el cierre", async () => {
+  const p: Period = { ...start(), income: 6800, openingBalance: 200, setAside: 600, categories: [
+    { id: "cash", name: "Comida", role: "need", moneyLocation: "cash", tone: 0, items: [{ id: "a", name: "Comida", amount: 2000, max: 2000 }] },
+    { id: "bank", name: "Ahorro previsto", role: "life", moneyLocation: "account", tone: 0, items: [{ id: "b", name: "Ahorro", amount: 750, max: 750 }] },
+    { id: "paid", name: "Deuda pagada", role: "debt", paid: true, tone: 0, items: [{ id: "c", name: "Deuda", amount: 500, max: 500 }] },
+    { id: "partial", name: "Otro pago", role: "need", paidAmount: 100, tone: 0, items: [{ id: "d", name: "Otro pago", amount: 150, max: 150 }] },
+  ] };
+  useFinance.setState({ periods: [p] });
+  const plan = quincenaCashPlan(p, 100);
+  assert.deepEqual(plan.pending, pendingMoneyLocations(p));
+  assert.deepEqual(plan.pending, { cash: 2000, account: 750 });
+  assert.deepEqual(plan.distribution, { cash: 2000, account: 3800 });
+  assert.equal(plan.currentTotal, 5800);
+  assert.equal(plan.availableAtClose, 2950);
+  assert.equal(plan.deferred, 50);
+  assert.ok(get().checkBalances(p.id, { cash: 1900, account: 3900 }, undefined, "plan"));
+  let saved = current().reconciliation!;
+  assert.deepEqual(balanceComparison(expectedAtCheck(saved), saved.last.counted),
+    { cash: -100, account: 100, total: 0, status: "offset" });
+  assert.deepEqual(currentBalances(current()), { cash: 0, account: 5800 });
+  await useFinance.persist.rehydrate();
+  saved = current().reconciliation!;
+  assert.deepEqual(saved.last.planExpected, plan.distribution);
+  assert.ok(get().setCategoryPayment("bank", "full"));
+  assert.deepEqual(expectedAtCheck(current().reconciliation!), plan.distribution);
+  assert.equal(quincenaCashPlan(current(), 100).availableAtClose, 2950);
+  assert.equal(quincenaCashPlan({ ...p, income: 0 }).availableAtClose, -3750);
 });

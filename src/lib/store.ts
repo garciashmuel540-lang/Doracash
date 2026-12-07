@@ -1,4 +1,4 @@
-import { addMoney, subtractMoney, validAmount, cents, floorShare, INPUT_LIMIT, emptyLafiseRule, postLafiseSavings, lafisePaid, lafiseSource } from "./money.ts";
+import { addMoney, subtractMoney, validAmount, cents, floorShare, INPUT_LIMIT, emptyLafiseRule, postLafiseSavings, lafisePaid, lafiseSource, quincenaCashPlan } from "./money.ts";
 import { readSnapshot } from "./snapshot.ts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -41,7 +41,7 @@ type Store = {
   undoMovement: (periodId: string, id: string) => boolean;
   correctDepositToWithdrawal: (periodId: string, movement: Movement) => boolean;
   recordTransfer: (periodId: string, from: MoneyLocation, amount: number) => Movement | null;
-  checkBalances: (periodId: string, counted: Balances, edit?: "first" | "last", basis?: "book" | "legacy") => boolean;
+  checkBalances: (periodId: string, counted: Balances, edit?: "first" | "last", basis?: "book" | "legacy" | "plan") => boolean;
   removeLastCheck: (periodId: string) => boolean;
   setPayday: (periodId: string, date: string) => boolean;
   periods: Period[];
@@ -361,7 +361,8 @@ export const useFinance = create<Store>()(
           set(mapOpen(state, p => ({ ...p, reconciliation: updated })));
         } else {
           const check = { date: todayInManagua(), counted: { ...counted }, flow: balanceFlow(period), incomeAtCount: period.income,
-            ...(basis === "book" && { basis: "book" as const }),
+            ...(basis !== "legacy" && { basis: "book" as const }),
+            ...(basis === "plan" && { planExpected: quincenaCashPlan(period).distribution }),
             movementIds: (period.movements ?? []).map(m => m.id) };
           const updated = record ? { first: record.first, last: check, earlierComparisons: hasComparison(record)
             ? [...(record.earlierComparisons ?? []), record.last] : [] } : { first: check, last: check };

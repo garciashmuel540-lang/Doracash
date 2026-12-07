@@ -18,7 +18,7 @@ export type Movement = {
 };
 
 export type Balances = Record<MoneyLocation, number>;
-export type BalanceCheck = { date: string; counted: Balances; flow: Balances; incomeAtCount?: number; movementIds?: string[]; basis?: "book" };
+export type BalanceCheck = { date: string; counted: Balances; flow: Balances; incomeAtCount?: number; movementIds?: string[]; basis?: "book"; planExpected?: Balances };
 export type Reconciliation = { first: BalanceCheck; last: BalanceCheck; earlierComparisons?: BalanceCheck[] };
 
 export function hasComparison(record: Reconciliation) {
