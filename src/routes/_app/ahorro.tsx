@@ -106,7 +106,7 @@ function AhorroPage() {
           <p className="text-sm text-muted">Solo cuenta lo que marques como pagado en el rubro «Cajita de ahorros LAFISE»: hasta C$1,500 por quincena a la Cajita y el resto a la cuenta de ahorros. No mueve dinero en el banco.</p>
           <label className="text-sm">
             Quincena del primer reparto
-            <select className="field mt-1 w-full p-2" value={lafisePeriod} onChange={event => {
+            <select aria-label="Quincena del primer reparto" className="field mt-1 w-full p-2" value={lafisePeriod} onChange={event => {
               setLafisePeriod(event.target.value);
               setLafiseError(false);
             }}>
@@ -115,7 +115,7 @@ function AhorroPage() {
           </label>
           <label className="text-sm">
             Cajita de ahorros
-            <select className="field mt-1 w-full p-2" value={lafiseBox} onChange={event => {
+            <select aria-label="Cajita de ahorros" className="field mt-1 w-full p-2" value={lafiseBox} onChange={event => {
               setLafiseBox(event.target.value);
               setLafiseError(false);
             }}>
@@ -125,7 +125,7 @@ function AhorroPage() {
           </label>
           <label className="text-sm">
             Cuenta para el excedente
-            <select className="field mt-1 w-full p-2" value={lafiseAccount} onChange={event => {
+            <select aria-label="Cuenta para el excedente" className="field mt-1 w-full p-2" value={lafiseAccount} onChange={event => {
               setLafiseAccount(event.target.value);
               setLafiseError(false);
             }}>
