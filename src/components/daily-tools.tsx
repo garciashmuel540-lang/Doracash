@@ -6,7 +6,7 @@ import { feedbackToast as toast } from "@/lib/feedback-toast";
 import { Button, Modal, MoneyField } from "./ui";
 import { BankAccess } from "./bank-access";
 import { categoryPendingAmount, formatMoney, periodFunds, periodSurplus, type MoneyLocation, type Period } from "@/lib/finance";
-import { afterTransfer, currentBalances, depositToReview, duplicateIds, expectedBalances, forecast, hasComparison, parseExpense, repeatedCharges, totalBalance, inPeriod, todayInManagua, type Movement } from "@/lib/daily";
+import { afterTransfer, currentBalances, depositToReview, duplicateIds, balanceFlow, balanceComparison, expectedAtCheck, forecast, hasComparison, parseExpense, repeatedCharges, totalBalance, inPeriod, todayInManagua, type Balances, type Movement } from "@/lib/daily";
 import { useFinance } from "@/lib/store";
 
 const place = { account: "Cuenta", cash: "Efectivo" };
@@ -74,6 +74,25 @@ function QuickExpense({ period, close }: { period: Period; close: () => void }) 
   </form>;
 }
 
+function balanceDifference(delta: number) {
+  return delta === 0 ? "Coincide" : (delta < 0 ? "Faltan " : "Sobran ") + formatMoney(Math.abs(delta));
+}
+
+function ComparisonResult({ expected, actual }: { expected: Balances; actual: Balances }) {
+  const result = balanceComparison(expected, actual);
+  return <div className="daily-note" aria-live="polite">
+    <strong className={result.status === "balanced" ? "text-good" : undefined}>
+      {result.status === "balanced" ? "Todo cuadra" : result.status === "offset"
+        ? "El total cuadra, pero la distribución no" : "El total no cuadra"}
+    </strong>
+    <p>Total esperado: {formatMoney(totalBalance(expected))} · Total real: {formatMoney(totalBalance(actual))}</p>
+    <p>Diferencia total: {result.total === 0 ? "C$0" : balanceDifference(result.total)}</p>
+    <p>Efectivo · {balanceDifference(result.cash)}</p>
+    <p>Cuenta · {balanceDifference(result.account)}</p>
+    {result.status === "offset" && <p>Revisá si faltó registrar un retiro o depósito, o si un pago quedó en el lugar equivocado.</p>}
+  </div>;
+}
+
 function Reconcile({ period }: { period: Period }) {
   const [cash, setCash] = useState("");
   const [account, setAccount] = useState("");
@@ -91,11 +110,13 @@ function Reconcile({ period }: { period: Period }) {
   const c = readAmount(cash), a = readAmount(account, true), t = readAmount(transfer);
   const record = period.reconciliation;
   const balances = currentBalances(period);
-  const cashDeficit = balances.cash < 0;
+  const book = balanceFlow(period);
+  const cashDeficit = book.cash < 0;
   const repair = depositToReview(period, balances);
   const correctDeposit = useFinance(s => s.correctDepositToWithdrawal);
-  const lastExpected = record && expectedBalances(record.first, record.last.flow);
-  const expected = !edit ? record && balances : edit === "last" && record && hasComparison(record) ? lastExpected : undefined;
+  const lastExpected = record && hasComparison(record) ? expectedAtCheck(record) : undefined;
+  const editedCheck = record && edit ? record[edit] : undefined;
+  const expected = !edit ? book : editedCheck?.basis === "book" ? editedCheck.flow : edit === "last" ? lastExpected : undefined;
   const insufficient = t !== null && t > 0 && t > balances[from];
   const currentDay = inPeriod(todayInManagua(), period);
   const preview = currentDay && t !== null && t > 0 && !insufficient ? afterTransfer(balances, from, t) : null;
@@ -109,10 +130,6 @@ function Reconcile({ period }: { period: Period }) {
     setCash(String(record[which].counted.cash)); setAccount(String(record[which].counted.account));
     cashField.current?.focus();
   }
-  function difference(count: number, estimate: number) {
-    const delta = subtractMoney(count, estimate);
-    return delta === 0 ? "Coincide" : (delta < 0 ? "Faltan " : "Sobran ") + formatMoney(Math.abs(delta));
-  }
   if (editingTransfer) return <div className="daily-form">
     <h3>Corregir traslado</h3>
     <MovementEditor period={period} movement={editingTransfer} close={() => { setEditingTransfer(null); setTransferMessage(""); }} />
@@ -124,27 +141,20 @@ function Reconcile({ period }: { period: Period }) {
         {guideOpen ? "Ocultar guía" : "Cómo usar la conciliación"}
       </Button>
       <ol id="reconcile-guide" hidden={!guideOpen} className="mt-3 list-decimal space-y-2 pl-5 text-sm">
-        <li><strong>Guardá tu punto de partida.</strong> Registrá primero el pago y los gastos que ya hiciste. Después ingresá el efectivo que tenés en mano y el saldo que ves en el banco. Guardá tu primer conteo.</li>
+        <li><strong>Registrá tus movimientos.</strong> Doracash calcula por separado lo esperado en efectivo y en cuenta con el saldo que trajiste de la quincena anterior, los ingresos y lo que registraste. No necesitás hacer un conteo inicial.</li>
         <li><strong>Elegí qué hiciste.</strong> Si sacaste C$200 del cajero, elegí «Retiré efectivo». Tu cuenta baja C$200 y tu efectivo sube C$200. Si llevaste billetes al banco, elegí «Deposité en cuenta».</li>
-        <li><strong>Volvé a contar.</strong> Compará tus saldos reales con los esperados. Guardar una comparación deja anotada la diferencia. Si hay diferencia, revisá el sentido del traslado y los gastos que pagaste desde el último conteo.</li>
+        <li><strong>Compará al cierre.</strong> Ingresá el efectivo que contaste y el saldo que muestra el banco. Podés guardar la diferencia sin cambiar lo registrado.</li>
       </ol>
     </div>
     <section className="daily-note" aria-label={cashDeficit ? "Saldos por revisar" : "Saldos esperados ahora"} aria-live="polite">
       <h3>{cashDeficit ? "Revisá la distribución de tu dinero" : "Saldos esperados ahora"}</h3>
-      <p>Total entre efectivo y cuenta · <strong>{formatMoney(totalBalance(balances))}</strong></p>
+      <p>Total esperado · <strong>{formatMoney(totalBalance(book))}</strong></p>
       <dl className="mt-2 grid grid-cols-2 gap-3">{(["cash", "account"] as const).map(k =>
-        <div key={k}><dt className="text-sm text-muted">{place[k]}</dt><dd className="break-words font-semibold tabular-nums">{formatMoney(balances[k])}</dd></div>
+        <div key={k}><dt className="text-sm text-muted">{place[k]}</dt><dd className="break-words font-semibold tabular-nums">{formatMoney(book[k])}</dd></div>
       )}</dl>
-      {!record && <p className="mt-2">El cálculo inicial ubica el pago de la quincena y el saldo anterior en cuenta. Tu primer conteo fija cuánto tenés realmente en cada lugar.</p>}
-      {record && <details className="mt-2"><summary>¿De dónde salen estos saldos?</summary>
-        <p>Partimos del efectivo y la cuenta que contaste el {shortDate(record.first.date)}. Después aplicamos los cambios registrados en cada lugar.</p>
-        {(["cash", "account"] as const).map(k => {
-          const change = subtractMoney(balances[k], record.first.counted[k]);
-          return <p key={k}><strong>{place[k]}</strong> · {formatMoney(record.first.counted[k])} {change < 0 ? "−" : "+"} {formatMoney(Math.abs(change))} = {formatMoney(balances[k])}</p>;
-        })}
-      </details>}
+      <p className="mt-2">Según tus registros de la quincena. Los montos que ingresés abajo no sustituyen estos saldos.</p>
       {cashDeficit && <div className="mt-2 space-y-2">
-        <p>Hay {formatMoney(-balances.cash)} más en salidas de efectivo que en efectivo registrado. Revisá tus retiros, depósitos y gastos en efectivo.</p>
+        <p>Hay {formatMoney(-book.cash)} más en salidas de efectivo que en efectivo registrado. Revisá tus retiros, depósitos y gastos en efectivo.</p>
         {repair && !edit && <>
           <p>El {shortDate(repair.movement.date)} registraste un depósito de {formatMoney(repair.movement.amount)}. ¿Sacaste ese dinero del banco? Al corregirlo quedarían <strong>{formatMoney(repair.corrected.cash)} en efectivo</strong> y <strong>{formatMoney(repair.corrected.account)} en cuenta</strong>.</p>
           <Button variant="quiet" onClick={() => {
@@ -152,9 +162,42 @@ function Reconcile({ period }: { period: Period }) {
             else toast.info("El movimiento cambió. Revisá los saldos actuales.");
           }}>Sí, fue un retiro</Button>
         </>}
-        <p>Si depositaste billetes, revisá el efectivo del primer conteo y los retiros que faltan registrar.</p>
+        <p>Si falta un retiro o un depósito en el historial, podés registrarlo abajo.</p>
       </div>}
     </section>
+    <h3>{edit ? "Corregir montos reales" : "Comparar con lo que tenés"}</h3>
+    <p>{edit && editedCheck ? `Conteo del ${shortDate(editedCheck.date)}.` : "Ingresá lo que contaste en efectivo y lo que muestra tu banco. No hace falta un conteo anterior."}</p>
+    <BankAccess />
+    <form className="daily-form" onSubmit={e => { e.preventDefault(); if (c !== null && a !== null && checkBalances(period.id, { cash: c, account: a }, edit)) {
+      clearForm(); toast.success(edit ? "Conteo corregido" : "Comparación guardada");
+    } }}>
+      {(["cash", "account"] as const).map(k => {
+        const value = k === "cash" ? c : a;
+        return <label key={k}>{k === "cash" ? "Efectivo contado" : "Saldo que muestra tu banco"}
+          <input ref={k === "cash" ? cashField : undefined} inputMode="decimal" placeholder="C$ 0.00" required value={k === "cash" ? cash : account} onChange={e => (k === "cash" ? setCash : setAccount)(e.target.value)} />
+          {(k === "cash" ? cash : account).trim() && value === null && <small role="alert">Revisá el monto. Por ejemplo, 1,915.50.</small>}
+          {expected && <small>{(k === "cash" ? "Efectivo esperado " : "En cuenta se esperan ") + formatMoney(expected[k]) +
+              (value !== null ? " · " + balanceDifference(subtractMoney(value, expected[k])) : "")}</small>}
+        </label>;
+      })}
+      {expected && a !== null && c !== null && <ComparisonResult expected={expected} actual={{ cash: c, account: a }} />}
+      <Button type="submit" disabled={a === null || c === null}>{edit ? "Guardar corrección" : "Guardar comparación"}</Button>
+      {edit && <Button variant="ghost" onClick={clearForm}>Cancelar edición</Button>}
+    </form>
+    {record && <div className="daily-note"><strong>{lastExpected ? "Última comparación" : "Conteo anterior"} · {shortDate(record.last.date)}</strong>
+      <p>Efectivo real: {formatMoney(record.last.counted.cash)} · Cuenta real: {formatMoney(record.last.counted.account)}</p>
+      {lastExpected && <ComparisonResult expected={lastExpected} actual={record.last.counted} />}
+      {!edit && <div className="mt-2 flex flex-wrap gap-1">
+        <Button variant="quiet" onClick={() => editCheck("last")}>Corregir conteo</Button>
+        {!record.first.basis && hasComparison(record) && <Button variant="ghost" onClick={() => editCheck("first")}>Corregir conteo inicial anterior</Button>}
+        <Button variant="ghost" onClick={() => setConfirmDelete(true)}>Borrar conteo</Button>
+      </div>}
+      {confirmDelete && <div className="mt-3"><p>¿Borrar el último conteo guardado?</p>
+        <div className="flex flex-wrap gap-2"><Button variant="quiet" onClick={() => {
+          if (removeLastCheck(period.id)) { clearForm(); toast.undo("Conteo borrado"); }
+        }}>Sí, borrar conteo</Button><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancelar</Button></div></div>}
+    </div>}
+
     {!edit && <details className="border-b border-line pb-2"><summary><ArrowLeftRight className="inline size-4" /> Registrar traslado</summary>
       <form className="daily-form mt-2" onSubmit={e => {
         e.preventDefault();
@@ -187,35 +230,6 @@ function Reconcile({ period }: { period: Period }) {
       <p>{shortDate(lastTransfer.date)} · {lastTransfer.location === "account" ? "Cuenta → Efectivo" : "Efectivo → Cuenta"} · {formatMoney(lastTransfer.amount)}</p>
       <Button variant="quiet" onClick={() => setEditingTransfer(lastTransfer)}>Corregir traslado</Button>
       <Button variant="ghost" onClick={() => { undo(period.id, lastTransfer.id); setTransferMessage(""); }}>Deshacer este traslado</Button>
-    </div>}
-    <p>{edit ? `Corregí las cantidades del ${edit === "first" ? "primer" : "último"} conteo del ${shortDate(record![edit].date)}.` : record ? "Compará lo que tenés con los movimientos registrados desde tu primer conteo." : "Anotá cuánto tenés ahora en cada lugar. Este primer conteo será la base de la quincena."}</p>
-    <BankAccess />
-    <form className="daily-form" onSubmit={e => { e.preventDefault(); if (c !== null && a !== null && checkBalances(period.id, { cash: c, account: a }, edit)) {
-      clearForm(); toast.success(edit ? "Conteo corregido" : record ? "Comparación guardada" : "Primer conteo guardado");
-    } }}>
-      {(["cash", "account"] as const).map(k => {
-        const value = k === "cash" ? c : a;
-        return <label key={k}>{k === "cash" ? "Efectivo contado" : "Saldo que muestra tu banco"}
-          <input ref={k === "cash" ? cashField : undefined} inputMode="decimal" placeholder="C$ 0.00" required value={k === "cash" ? cash : account} onChange={e => (k === "cash" ? setCash : setAccount)(e.target.value)} />
-          {(k === "cash" ? cash : account).trim() && value === null && <small role="alert">Revisá el monto. Por ejemplo, 1,915.50.</small>}
-          {expected && <small>{(k === "cash" ? "Efectivo esperado " : "En cuenta se esperan ") + formatMoney(expected[k]) +
-              (value !== null ? " · " + difference(value, expected[k]) : "")}</small>}
-        </label>;
-      })}
-      <Button type="submit" disabled={a === null || c === null}>{edit ? "Guardar corrección" : record ? "Guardar comparación" : "Guardar primer conteo"}</Button>
-      {edit && <Button variant="ghost" onClick={clearForm}>Cancelar edición</Button>}
-    </form>
-    {record && lastExpected && <div className="daily-note"><strong>{hasComparison(record) ? "Última comparación" : "Primer conteo"} · {shortDate(record.last.date)}</strong>
-      {(["cash","account"] as const).map(k => <p key={k}>{place[k]} · {formatMoney(record.last.counted[k])}{hasComparison(record) && " · " + difference(record.last.counted[k], lastExpected[k])}</p>)}
-      {!edit && <div className="mt-2 flex flex-wrap gap-1">
-        <Button variant="quiet" onClick={() => editCheck("last")}>Corregir conteo</Button>
-        {hasComparison(record) && <Button variant="ghost" onClick={() => editCheck("first")}>Corregir primer conteo</Button>}
-        <Button variant="ghost" onClick={() => setConfirmDelete(true)}>Borrar conteo</Button>
-      </div>}
-      {confirmDelete && <div className="mt-3"><p>{hasComparison(record) ? "¿Borrar el último conteo y volver al anterior disponible?" : "¿Borrar tu primer conteo y volver a ingresar los saldos iniciales?"}</p>
-        <div className="flex flex-wrap gap-2"><Button variant="quiet" onClick={() => {
-          if (removeLastCheck(period.id)) { clearForm(); toast.undo("Conteo borrado"); }
-        }}>Sí, borrar conteo</Button><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancelar</Button></div></div>}
     </div>}
 
   </div>;
