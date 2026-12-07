@@ -297,7 +297,27 @@ export function currentBalances(period: Period): Balances {
 }
 
 export function expectedAtCheck(record: Reconciliation, check: BalanceCheck = record.last) {
-  return check.basis === "book" ? check.flow : expectedBalances(record.first, check.flow);
+  return check.planExpected ?? (check.basis === "book" ? check.flow : expectedBalances(record.first, check.flow));
+}
+
+export function quincenaCashPlan(period: Period, sundayReserve = 0) {
+  const book = balanceFlow(period);
+  const pending = pendingMoneyLocations(period);
+  const pendingTotal = totalBalance(pending);
+  const currentTotal = totalBalance(book);
+  const distribution = pendingTotal > 0
+    ? { cash: pending.cash, account: subtractMoney(currentTotal, pending.cash) }
+    : book;
+  return {
+    pending,
+    pendingTotal,
+    distribution,
+    currentTotal,
+    availableAtClose: subtractMoney(currentTotal, pendingTotal, sundayReserve),
+    sundayReserve,
+    paid: paidRubrosTotal(period),
+    deferred: deferredPaymentsTotal(period),
+  };
 }
 
 export function balanceComparison(expected: Balances, actual: Balances) {
