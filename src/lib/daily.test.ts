@@ -50,7 +50,7 @@ test("planned payment respects the budget, prevents overpayment and protects lat
   start();
   const m = get().recordExpense("test", { ...input, categoryId: "food", location: "account" }, false);
   assert.equal(typeof m, "object");
-  assert.equal(periodSurplus(current()), 920);
+  assert.equal(periodSurplus(current()), 800);
   assert.equal(estimatedBankBalance(current()), 920);
   assert.equal(categoryPendingAmount(current().categories[0]), 120);
   assert.equal(get().recordExpense("test", { ...input, amount: 140, categoryId: "food", location: "account" }, true), "invalid");
@@ -188,8 +188,8 @@ test("saved counts can be corrected and deleted after exiting, preserving the or
 test("los abonos separan el agregado pendiente, conservan rubros sin abono y trasladan solo el resto", () => {
   const p = start();
   const rubro = p.categories[0];
-  const card = { ...rubro, id: "tc", paidAmount: 734, items: [{ ...rubro.items[0], amount: 1306.24 }] };
-  const mixed = { ...rubro, id: "mixto", paidAmount: 75, items: [
+  const card = { ...rubro, id: "tc", deferRemainder: true, paidAmount: 734, items: [{ ...rubro.items[0], amount: 1306.24 }] };
+  const mixed = { ...rubro, id: "mixto", deferRemainder: true, paidAmount: 75, items: [
     { ...rubro.items[0], amount: 50, roleOverride: "life" as const },
     { ...rubro.items[0], id: "deuda", amount: 125 },
   ] };
@@ -614,7 +614,8 @@ test("la primera conciliación compara contra los registros y no modifica el sal
   let record = current().reconciliation!;
   assert.deepEqual(expectedAtCheck(record), expected);
   assert.deepEqual(balanceComparison(expectedAtCheck(record), record.last.counted), { cash: 100, account: -100, total: 0, status: "offset" });
-  assert.deepEqual(currentBalances(current()), expected);
+  assert.deepEqual(balanceFlow(current()), expected);
+  assert.deepEqual(currentBalances(current()), counted);
   await useFinance.persist.rehydrate();
   assert.equal(current().reconciliation?.last.basis, "book");
   assert.ok(get().checkBalances(p.id, { cash: 250, account: 550 }, "last"));
@@ -633,8 +634,9 @@ test("una comparación nueva usa los registros aunque exista un conteo inicial p
   const record = current().reconciliation!;
   assert.deepEqual(expectedAtCheck(record), { cash: 0, account: 1000 });
   assert.deepEqual(balanceComparison(expectedAtCheck(record), record.last.counted), { cash: 0, account: -20, total: -20, status: "different" });
-  assert.deepEqual(currentBalances(current()), oldAnchor);
+  assert.deepEqual(currentBalances(current()), record.last.counted);
   assert.ok(get().removeLastCheck(p.id));
+  assert.deepEqual(currentBalances(current()), oldAnchor);
   assert.deepEqual(current().reconciliation?.last.counted, { cash: 250, account: 650 });
 });
 
@@ -650,7 +652,7 @@ test("el reparto previsto usa los mismos pendientes por lugar y separa el cierre
     { id: "cash", name: "Comida", role: "need", moneyLocation: "cash", tone: 0, items: [{ id: "a", name: "Comida", amount: 2000, max: 2000 }] },
     { id: "bank", name: "Ahorro previsto", role: "life", moneyLocation: "account", tone: 0, items: [{ id: "b", name: "Ahorro", amount: 750, max: 750 }] },
     { id: "paid", name: "Deuda pagada", role: "debt", paid: true, tone: 0, items: [{ id: "c", name: "Deuda", amount: 500, max: 500 }] },
-    { id: "partial", name: "Otro pago", role: "need", paidAmount: 100, tone: 0, items: [{ id: "d", name: "Otro pago", amount: 150, max: 150 }] },
+    { id: "partial", name: "Otro pago", role: "need", deferRemainder: true, paidAmount: 100, tone: 0, items: [{ id: "d", name: "Otro pago", amount: 150, max: 150 }] },
   ] };
   useFinance.setState({ periods: [p] });
   const plan = quincenaCashPlan(p, 100);
@@ -664,7 +666,7 @@ test("el reparto previsto usa los mismos pendientes por lugar y separa el cierre
   let saved = current().reconciliation!;
   assert.deepEqual(balanceComparison(expectedAtCheck(saved), saved.last.counted),
     { cash: -100, account: 100, total: 0, status: "offset" });
-  assert.deepEqual(currentBalances(current()), { cash: 0, account: 5800 });
+  assert.deepEqual(balanceFlow(current()), { cash: 0, account: 5800 });
   await useFinance.persist.rehydrate();
   saved = current().reconciliation!;
   assert.deepEqual(saved.last.planExpected, plan.distribution);
@@ -672,4 +674,47 @@ test("el reparto previsto usa los mismos pendientes por lugar y separa el cierre
   assert.deepEqual(expectedAtCheck(current().reconciliation!), plan.distribution);
   assert.equal(quincenaCashPlan(current(), 100).availableAtClose, 2950);
   assert.equal(quincenaCashPlan({ ...p, income: 0 }).availableAtClose, -3750);
+});
+
+test("un abono reserva el resto hasta aplazarlo y respeta el calendario y los centavos", async () => {
+  const p = { ...start(), start: "2026-12-01", end: "2026-12-15", categories: [
+    { ...current().categories[0], dueDay: 15, paidAmount: 200, items: [{ id: "a", name: "Luz", amount: 600, max: 600 }] },
+  ] };
+  useFinance.setState({ periods: [p] });
+  const report = () => forecast(current(), "2026-12-14");
+  assert.equal(report().available, 400);
+  assert.equal(report().daily, 200);
+  assert.equal(report().rows[0].balance, 400);
+  assert.equal(quincenaCashPlan(p).availableAtClose, 400);
+  assert.deepEqual(pendingMoneyLocations(p), { account: 400, cash: 0 });
+  get().setDeferred("food", true);
+  await useFinance.persist.rehydrate();
+  assert.equal(report().available, 800);
+  assert.equal(report().rows.length, 0);
+  assert.equal(deferredPaymentsTotal(current()), 400);
+  const next = categoriesForNextPeriod(current(), false)[0];
+  assert.equal(next.deferRemainder, undefined);
+  assert.equal(categoryPendingAmount(next), 400);
+  get().setDeferred("food", false);
+  assert.equal(report().daily, 200);
+});
+
+test("el último conteo sustituye al anterior y el faltante reduce el cierre una sola vez", async () => {
+  const p = start();
+  const remaining = () => forecast(current(), today).available;
+  assert.ok(get().checkBalances(p.id, { cash: 50, account: 849.99 }, undefined, "plan"));
+  assert.equal(remaining(), 699.99);
+  assert.equal(quincenaCashPlan(current()).availableAtClose, 699.99);
+  assert.equal(get().transferToSavings("Viaje", 700), null);
+  assert.ok(get().recordExpense(p.id, { ...input, amount: 15.01 }, false));
+  assert.equal(remaining(), 684.98);
+  assert.ok(get().checkBalances(p.id, { cash: 35, account: 840 }));
+  await useFinance.persist.rehydrate();
+  assert.equal(remaining(), 675);
+  assert.ok(get().checkBalances(p.id, { cash: 35, account: 850 }, "last"));
+  assert.equal(remaining(), 685);
+  assert.ok(get().removeLastCheck(p.id));
+  assert.equal(remaining(), 684.98);
+  assert.ok(get().checkBalances(p.id, { cash: 35, account: 1000 }));
+  assert.equal(remaining(), 784.99);
 });

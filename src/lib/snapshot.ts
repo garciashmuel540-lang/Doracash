@@ -19,12 +19,12 @@ const item = z.object({ id, name: z.string(), amount, max: aggregate.nonnegative
 const category = z.object({
   id, name: z.string(), role, tone: z.number().int().default(0), note: z.string().optional(),
   moneyLocation: location.optional(), legacyPaidLocation: location.optional(), paid: z.boolean().optional(),
-  paidAmount: amount.optional(), dueDay: z.number().int().min(1).max(31).optional(), carriedDueDate: date.optional(),
+  paidAmount: amount.optional(), deferRemainder: z.boolean().optional(), dueDay: z.number().int().min(1).max(31).optional(), carriedDueDate: date.optional(),
   recurring: z.boolean().optional(), recurringItems: z.array(item).optional(), items: z.array(item),
 }).refine(c => (c.paidAmount ?? 0) <= categoryTotal(c) && distinct(c.items.map(i => i.id)));
 const movement = z.object({
   id, name: z.string(), kind: z.enum(["expense","payment","transfer"]), date, location, amount: signed,
-  before: amount.optional(), after: amount.optional(), categoryId: id.optional(),
+  deferredBefore: z.boolean().optional(), before: amount.optional(), after: amount.optional(), categoryId: id.optional(),
 }).refine(m => {
   if (m.kind === "transfer") return m.amount > 0 && !m.categoryId;
   if (!m.categoryId || !m.amount) return false;

@@ -1,6 +1,6 @@
-import { addMoney, sumMoney, spendingAdvice, savingsTotals, reconciliationAdjustment } from "./money.ts";
+import { isDeferred, addMoney, sumMoney, spendingAdvice, savingsTotals, reconciliationAdjustment } from "./money.ts";
 import { spendableSurplus } from "./daily.ts";
-import { currentSundayReserve, budgetItems, splitPayment, categoryPaidAmount, roleAmount, deferredPaymentsTotal, type Role, type Goal, type Period } from './finance.ts';
+import { currentSundayReserve, budgetItems, splitPayment, roleAmount, deferredPaymentsTotal, type Role, type Goal, type Period } from './finance.ts';
 
 export function advisorContext(period: Period | undefined, goals: Goal[], tarjeta: string | null = null, periods = period ? [period] : []) {
   const sum = (role: Role) => period ? roleAmount(period, role) : 0;
@@ -12,7 +12,7 @@ export function advisorContext(period: Period | undefined, goals: Goal[], tarjet
   const pagosTarjeta = period?.categories.flatMap(category => splitPayment(category)
     .filter(({ item }) => isCardPayment(item.name) || isCardPayment(category.name))
     .map(({ item, pending }) => ({ nombre: item.name, categoria: category.name, monto: pending,
-      incluidoEnPresupuesto: categoryPaidAmount(category) === 0 }))) ?? [];
+      incluidoEnPresupuesto: !isDeferred(category) && pending > 0 }))) ?? [];
   const deudaTarjetaManual = pagosTarjeta.length ? {
     monto: sumMoney(pagosTarjeta.map(i => i.monto)),
     moneda: 'NIO' as const,

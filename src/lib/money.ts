@@ -68,16 +68,20 @@ export function categoryPaidAmount(c: Category) {
 }
 export const categoryPendingAmount = (c: Category) => subtractMoney(categoryTotal(c), categoryPaidAmount(c));
 
-export function pendingMoneyLocations(period: Pick<Period, "categories">): Balances {
+// Older archived periods treated partial balances as deferred. Keep their original budget.
+export function isDeferred(c: Category, status?: Period["status"]) {
+  return (c.deferRemainder ?? (status === "closed")) && categoryPaidAmount(c) > 0 && categoryPendingAmount(c) > 0;
+}
+export function pendingMoneyLocations(period: Pick<Period, "categories"> & Partial<Pick<Period, "status">>): Balances {
   const due = { cash: 0, account: 0 };
   for (const c of period.categories) {
     const location = c.moneyLocation ?? "account";
-    if (!categoryPaidAmount(c)) due[location] = addMoney(due[location], categoryTotal(c));
+    if (!isDeferred(c, period.status)) due[location] = addMoney(due[location], categoryPendingAmount(c));
   }
   return due;
 }
-export const deferredPaymentsTotal = (p: Pick<Period, "categories">) =>
-  sumMoney(p.categories.map(c => categoryPaidAmount(c) > 0 ? categoryPendingAmount(c) : 0));
+export const deferredPaymentsTotal = (p: Pick<Period, "categories"> & Partial<Pick<Period, "status">>) =>
+  sumMoney(p.categories.map(c => isDeferred(c, p.status) ? categoryPendingAmount(c) : 0));
 export function splitPayment(category: Category) {
   let remaining = categoryPaidAmount(category);
   return category.items.map(item => {
@@ -86,8 +90,8 @@ export function splitPayment(category: Category) {
     return { item, paid, pending: subtractMoney(item.amount, paid) };
   });
 }
-export function budgetItems(category: Category): LineItem[] {
-  if (!categoryPaidAmount(category) || !categoryPendingAmount(category)) return category.items;
+export function budgetItems(category: Category, status?: Period["status"]): LineItem[] {
+  if (!isDeferred(category, status)) return category.items;
   return splitPayment(category).map(({ item, paid }) => ({ ...item, amount: paid }));
 }
 export const paidRubrosTotal = (p: Pick<Period, "categories">) => sumMoney(p.categories.map(categoryPaidAmount));
@@ -96,7 +100,7 @@ export const periodFunds = (p: Period) => addMoney(p.income, p.openingBalance ??
 export const estimatedBankBalance = (p: Period) => subtractMoney(periodFunds(p), paidRubrosTotal(p), p.setAside);
 export const unlinkedSavings = (p: Period) => Math.max(0, subtractMoney(p.setAside, sumMoney(p.contributions.map(c => c.amount))));
 export function roleAmount(p: Period, role: Role) {
-  return sumMoney(p.categories.flatMap(c => budgetItems(c).filter(i => (i.roleOverride ?? c.role) === role).map(i => i.amount)));
+  return sumMoney(p.categories.flatMap(c => budgetItems(c, p.status).filter(i => (i.roleOverride ?? c.role) === role).map(i => i.amount)));
 }
 export const periodExpenses = (p: Period) => addMoney(roleAmount(p, "need"), roleAmount(p, "debt"));
 export const budgetSurplus = (p: Period, reserve: number) => budgetMargin(p.income, p.openingBalance ?? 0,
@@ -292,8 +296,11 @@ export function expectedBalances(first: BalanceCheck, flow: Balances): Balances 
 
 export function currentBalances(period: Period): Balances {
   const flow = balanceFlow(period);
-  const first = period.reconciliation?.first;
-  return first && first.basis !== "book" ? expectedBalances(first, flow) : flow;
+  const record = period.reconciliation;
+  if (!record) return flow;
+  // Project only movements after the count. The planned cash split is never a ledger entry.
+  const anchor = record.last.basis === "book" ? record.last : record.first;
+  return expectedBalances(anchor, flow);
 }
 
 export function expectedAtCheck(record: Reconciliation, check: BalanceCheck = record.last) {
@@ -313,7 +320,8 @@ export function quincenaCashPlan(period: Period, sundayReserve = 0) {
     pendingTotal,
     distribution,
     currentTotal,
-    availableAtClose: subtractMoney(currentTotal, pendingTotal, sundayReserve),
+    adjustment: Math.min(0, reconciliationAdjustment(period)),
+    availableAtClose: availableAfterCount(period, sundayReserve),
     sundayReserve,
     paid: paidRubrosTotal(period),
     deferred: deferredPaymentsTotal(period),

@@ -61,6 +61,7 @@ type Store = {
   setCategoryNote: (categoryId: string, note: string) => void;
   setCategoryRole: (categoryId: string, role: Role) => void;
   setCategoryMoneyLocation: (categoryId: string, moneyLocation: MoneyLocation) => void;
+  setDeferred: (id: string, defer: boolean) => void;
   setCategoryPayment: (categoryId: string, payment: number | "full") => Undo | null;
   setCategorySchedule: (categoryId: string, schedule: Pick<Category, "dueDay" | "recurring">) => void;
   removeCategory: (categoryId: string) => void;
@@ -85,7 +86,10 @@ function mapOpen(state: Store, updater: (period: Period) => Period): Partial<Sto
   let goals = state.goals;
   const periods = state.periods.map(period => {
     if (period.status !== "open") return period;
-    const next = updater(period);
+    let next = updater(period);
+    if (next.categories !== period.categories && next.categories.some(c => c.deferRemainder && (!categoryPaidAmount(c) || !categoryPendingAmount(c)))) {
+      next = { ...next, categories: next.categories.map(c => c.deferRemainder && (!categoryPaidAmount(c) || !categoryPendingAmount(c)) ? { ...c, deferRemainder: false } : c) };
+    }
     // Changes unrelated to this rubro must not create or retry automatic postings.
     if (!next.lafiseSavings || lafisePaid(period) === lafisePaid(next)) return next;
     const posted = postLafiseSavings(next, goals);
@@ -118,6 +122,12 @@ function returnContribution(period: Period, goalId: string, decrease: number): P
       entry.goalId !== goalId ? [entry] : remaining > 0 ? [{ ...entry, amount: remaining }] : [],
     ),
   };
+}
+
+// Once closed, the unpaid part belongs to the next period only.
+function archiveCategories(p: Period) {
+  return p.categories.map(c => categoryPaidAmount(c) && categoryPendingAmount(c)
+    ? { ...c, deferRemainder: true } : c);
 }
 
 const initialState: Pick<Store, "periods" | "goals" | "theme" | "introDismissed" | "intent"> = {
@@ -261,7 +271,7 @@ export const useFinance = create<Store>()(
         const before = target ? categoryPaidAmount(target) : 0;
         const after = addMoney(before, amount);
         const movement: Movement = { id: uid("mov"), name, amount, date: input.date, location: input.location,
-          kind: target ? "payment" : "expense", categoryId, before, after };
+          kind: target ? "payment" : "expense", categoryId, before, after, ...(target?.deferRemainder && { deferredBefore: true }) };
         const categories: Category[] = target
           ? period.categories.map(c => c.id === categoryId ? { ...c, paidAmount: after, paid: after >= categoryTotal(c) } : c)
           : [...period.categories, { id: categoryId, name, role: "need", tone: 0, moneyLocation: input.location,
@@ -443,7 +453,7 @@ export const useFinance = create<Store>()(
           else {
             const previous = m.before ?? 0;
             if (previous > categoryTotal(category)) return false;
-            categories = categories.map(c => c !== category ? c : { ...c, paidAmount: previous, paid: previous > 0 && previous === categoryTotal(c) });
+            categories = categories.map(c => c !== category ? c : { ...c, deferRemainder: m.deferredBefore ?? c.deferRemainder, paidAmount: previous, paid: previous > 0 && previous === categoryTotal(c) });
           }
         }
         const category = period.categories.find(c => c.id === m.categoryId);
@@ -458,6 +468,11 @@ export const useFinance = create<Store>()(
         return true;
       },
 
+      setDeferred: (id, defer) => set(state => mapOpen(state, p => ({
+        ...p, categories: p.categories.map(c => c.id === id && categoryPaidAmount(c) && categoryPendingAmount(c)
+          ? { ...c, deferRemainder: defer } : c),
+      }))),
+
       setCategoryPayment: (categoryId, payment) => {
         const state = get();
         const period = openPeriod(state);
@@ -469,7 +484,7 @@ export const useFinance = create<Store>()(
         const after = payment === "full" ? total : payment;
         if (before === after) return null;
         const m: Movement = { id: uid("mov"), kind: "payment", date: todayInManagua(), name: category.name,
-          categoryId, before, after, amount: subtractMoney(after, before), location: category.moneyLocation ?? "account" };
+          categoryId, before, after, ...(category.deferRemainder && { deferredBefore: true }), amount: subtractMoney(after, before), location: category.moneyLocation ?? "account" };
         set(mapOpen(state, p => updateCategoryChecks(p, { ...p, movements: [...(p.movements ?? []), m],
           categories: p.categories.map(c => c === category ? { ...c, paidAmount: after, paid: total > 0 && after === total } : c) }, categoryId)));
         return () => get().undoMovement(period.id, m.id);
@@ -605,7 +620,7 @@ export const useFinance = create<Store>()(
         return true;
       },
 
-      closePeriod: () => set((state) => ({ periods: state.periods.map((p) => (p.status === "open" ? { ...p, closingSundayReserve: currentSundayReserve(p), closedAt: new Date().toISOString(), status: "closed" } : p)) })),
+      closePeriod: () => set((state) => ({ periods: state.periods.map((p) => (p.status === "open" ? { ...p, categories: archiveCategories(p), closingSundayReserve: currentSundayReserve(p), closedAt: new Date().toISOString(), status: "closed" } : p)) })),
 
       openNext: (copyRecurring = true, archiveOpen = false, completedPeriodId, carry = 0) => {
         set((state) => {
@@ -624,7 +639,7 @@ export const useFinance = create<Store>()(
           const current = currentQuincena();
           const lastClosed = active ?? previousClosed(state.periods);
           const periods = state.periods.map((period) => period.id === active?.id
-            ? { ...period, status: "closed" as const, carriedOut: carry, closingSundayReserve: currentSundayReserve(period), closedAt: new Date().toISOString() }
+            ? { ...period, categories: archiveCategories(period), status: "closed" as const, carriedOut: carry, closingSundayReserve: currentSundayReserve(period), closedAt: new Date().toISOString() }
             : period);
           const range = lastClosed && current.start <= lastClosed.end ? nextQuincena(lastClosed.end) : current;
           const defaultCategories: Category[] = lastClosed

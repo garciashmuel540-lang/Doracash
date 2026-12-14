@@ -1,4 +1,4 @@
-import { budgetSurplus, categoryTotal, categoryPaidAmount, categoryPendingAmount, splitPayment, periodFunds, periodExpenses,
+import { availableAfterCount, budgetSurplus, categoryTotal, categoryPaidAmount, categoryPendingAmount, splitPayment, periodFunds, periodExpenses,
   sundayBudget, monthExpenseEstimate, budgetItems, sumMoney, cents, multiplyMoney, formatMoney } from "./money.ts";
 export { formatMoney, formatPlain, categoryTotal, categoryPaidAmount, pendingMoneyLocations, categoryPendingAmount,
   deferredPaymentsTotal, splitPayment, budgetItems, paidRubrosTotal, periodFunds, estimatedBankBalance, periodExpenses,
@@ -26,6 +26,7 @@ export type Category = {
   legacyPaidLocation?: MoneyLocation;
   paid?: boolean;
   paidAmount?: number;
+  deferRemainder?: boolean;
   dueDay?: number;
   carriedDueDate?: string;
   recurringItems?: LineItem[];
@@ -280,7 +281,7 @@ export function currentSundayReserve(period: Period) {
 }
 
 export function periodSurplus(period: Period, reserve = currentSundayReserve(period)) {
-  return budgetSurplus(period, reserve);
+  return period.status === "closed" ? budgetSurplus(period, reserve) : availableAfterCount(period, reserve);
 }
 
 export function savingsRate(period: Period) {
@@ -321,6 +322,7 @@ export function cloneCategories(categories: Category[]): Category[] {
     paid: false,
     legacyPaidLocation: undefined,
     paidAmount: 0,
+    deferRemainder: undefined,
     items: category.items.map((item) => ({ ...item, id: uid("item") })),
   }));
 }

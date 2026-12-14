@@ -1,6 +1,6 @@
 import type { MoneyLocation, Period } from "./finance.ts";
 import { categoryDueDate, currentSundayReserve, dayAfterPeriod } from "./finance.ts";
-import { categoryPendingAmount, sundayBudget, totalBalance, currentBalances, dailyAllowance, availableAfterCount, sumMoney,
+import { isDeferred, categoryPendingAmount, sundayBudget, totalBalance, currentBalances, dailyAllowance, availableAfterCount, sumMoney,
   subtractMoney, readAmount } from "./money.ts";
 export { afterTransfer, paymentSources, balanceFlow, totalBalance, expectedBalances, expectedAtCheck, balanceComparison, currentBalances, reconciliationAdjustment,
   updatePaycheckChecks, updateCategoryChecks, updateTransferChecks, worsensOverdraft, depositToReview, dailyAllowance, exportRubroRows } from "./money.ts";
@@ -14,6 +14,7 @@ export type Movement = {
   location: MoneyLocation;
   categoryId?: string;
   before?: number;
+  deferredBefore?: boolean;
   after?: number;
 };
 
@@ -80,11 +81,11 @@ export function forecast(period: Period, today: string) {
   const untilExclusive = dayAfterPeriod(period);
   const dueThrough = period.income > 0 ? end : (period.payday ?? end);
   const due = period.categories.flatMap(category => {
-    const amount = categoryPendingAmount(category);
+    const amount = isDeferred(category) ? 0 : categoryPendingAmount(category);
     const date = category.carriedDueDate ?? categoryDueDate(period.start, category.dueDay);
     return amount > 0 && date && date <= dueThrough ? [{ id: category.id, name: category.name, date, amount }] : [];
   }).sort((a, b) => a.date.localeCompare(b.date));
-  const undated = sumMoney(period.categories.map(c => !c.dueDay && !c.carriedDueDate ? categoryPendingAmount(c) : 0));
+  const undated = sumMoney(period.categories.map(c => !isDeferred(c) && !c.dueDay && !c.carriedDueDate ? categoryPendingAmount(c) : 0));
   const start = today < period.start.slice(0, 10) ? period.start.slice(0, 10) : today;
   const days = Math.max(0, (Date.parse(untilExclusive) - Date.parse(start)) / DAY);
   const sundays = sundayBudget(period, start, untilExclusive);

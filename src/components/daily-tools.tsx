@@ -151,6 +151,7 @@ function Reconcile({ period }: { period: Period }) {
         {plan.sundayReserve > 0 && <p>Reserva de domingos: −{formatMoney(plan.sundayReserve)}</p>}
         {plan.deferred > 0 && <p>Sin incluir {formatMoney(plan.deferred)} que están pendientes para la otra quincena.</p>}
       </details>
+      {plan.adjustment < 0 && <p>Faltante del conteo · −{formatMoney(-plan.adjustment)}</p>}
       <p className="mt-2"><strong>Total esperado al cierre: {formatMoney(plan.availableAtClose)}</strong></p>
       {plan.availableAtClose < 0 && <p>Te faltarían {formatMoney(-plan.availableAtClose)} para completar el plan.</p>}
       <p>Estimado si completás los pagos y ahorros previstos en esta quincena.</p>
@@ -167,7 +168,7 @@ function Reconcile({ period }: { period: Period }) {
       {!edit && reference === "book" && cashDeficit && <p className="mt-2">Hay {formatMoney(-book.cash)} más en salidas de efectivo que en efectivo registrado. Revisá los movimientos de la quincena.</p>}
     </section>
     <h3>{edit ? "Corregir montos reales" : "Comparar con lo que tenés"}</h3>
-    <p>{edit && editedCheck ? `Conteo del ${shortDate(editedCheck.date)}.` : "Ingresá lo que contaste en efectivo y lo que muestra tu banco. No hace falta un conteo anterior."}</p>
+    <p>{edit && editedCheck ? `Conteo del ${shortDate(editedCheck.date)}.` : "Ingresá lo que contaste en efectivo y lo que muestra tu banco. El último conteo reduce tu disponible si falta dinero. Los sobrantes no se suman al presupuesto."}</p>
     <BankAccess />
     <form className="daily-form" onSubmit={e => { e.preventDefault(); if (c !== null && a !== null && checkBalances(period.id, { cash: c, account: a }, edit, reference)) {
       clearForm(); toast.success(edit ? "Conteo corregido" : "Comparación guardada");
@@ -217,7 +218,7 @@ function Calendar({ period }: { period: Period }) {
     {rows.map(row => <div className="daily-row" key={row.id}><div><strong>{row.name}</strong><small>{shortDate(row.date)} · {row.date < today ? "Vencido" : row.date === today ? "Hoy" : "Pendiente"}</small></div>
       <div className="text-right"><strong>{formatMoney(row.amount)}</strong><small className={row.balance < 0 ? "text-bad" : ""}>Al pagar: {formatMoney(row.balance)}</small></div></div>)}
     {undated > 0 && <p>Además tenés {formatMoney(undated)} pendientes sin fecha.</p>}
-    <p>El saldo proyectado toma en cuenta el dinero registrado y los pagos pendientes con fecha.</p>
+    <p>El saldo proyectado toma en cuenta el último conteo, los movimientos posteriores y los pagos con fecha que no aplazaste.</p>
   </div>;
 }
 

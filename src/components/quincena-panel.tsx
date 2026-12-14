@@ -1,4 +1,4 @@
-import { subtractMoney, sumMoney, addMoney, currentBalances, totalBalance, paymentSources } from "@/lib/money";
+import { budgetSurplus, isDeferred, subtractMoney, sumMoney, addMoney, currentBalances, totalBalance, paymentSources } from "@/lib/money";
 import * as RadioGroup from "@radix-ui/react-radio-group";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronDown, Pencil, Plus, PiggyBank, Trash2, Wallet, X } from "lucide-react";
@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { PageHeader, useShell } from "@/components/shell";
 import { playFeedback } from "@/lib/feedback";
 import { cn } from "@/lib/cn";
-import { comparable, repeatedCharges, todayInManagua, inPeriod, savingsCapacity, spendableSurplus } from "@/lib/daily";
+import { forecast, comparable, repeatedCharges, todayInManagua, inPeriod, savingsCapacity } from "@/lib/daily";
 import { ExportRubros } from "./export-rubros";
 import { Paycheck } from "./paycheck";
 import { SpendingPlanner } from "./spending-planner";
@@ -18,7 +18,7 @@ import { ItemRow } from "@/components/item-row";
 import {
   type Period,
   categoryTotal,
-  deferredPaymentsTotal,
+  deferredPaymentsTotal, currentSundayReserve,
   allPaymentsComplete,
   categoryPendingAmount,
   categoryPaidAmount,
@@ -45,6 +45,7 @@ export function QuincenaPanel() {
   const setCategoryNote = useFinance((state) => state.setCategoryNote);
   const setCategoryRole = useFinance((state) => state.setCategoryRole);
   const setCategoryMoneyLocation = useFinance((state) => state.setCategoryMoneyLocation);
+  const setDeferred = useFinance(state => state.setDeferred);
   const setCategoryPayment = useFinance((state) => state.setCategoryPayment);
   const setCategorySchedule = useFinance((state) => state.setCategorySchedule);
   const renameItem = useFinance((state) => state.renameItem);
@@ -152,10 +153,10 @@ export function QuincenaPanel() {
     });
   }
 
+  const outlook = forecast(period, todayInManagua());
   const bankBalance = totalBalance(currentBalances(period));
   const adjustment = subtractMoney(bankBalance, estimatedBankBalance(period));
   const canSave = savingsCapacity(period);
-  const spendable = spendableSurplus(period);
   const todayIsInPeriod = inPeriod(todayInManagua(), period);
   const expenses = periodExpenses(period);
   const deferred = deferredPaymentsTotal(period);
@@ -164,7 +165,7 @@ export function QuincenaPanel() {
   const rate = savingsRate(period);
   const hasFunds = periodFunds(period) > 0;
   const received = period.income > 0;
-  const reserved = subtractMoney(periodFunds(period), expenses, surplus);
+  const reserved = subtractMoney(periodFunds(period), expenses, budgetSurplus(period, currentSundayReserve(period)));
 
   return (
     <div className="dashboard-home">
@@ -175,10 +176,17 @@ export function QuincenaPanel() {
 
       <section className="hero-card balance-overview">
         <div className="balance-main">
-          <div className="balance-topline"><p className="balance-eyebrow"><Wallet className="size-4" /> {hasFunds ? (surplus < 0 ? "Te falta para cubrir la quincena" : "Margen libre del presupuesto") : "Gastos anotados"}</p><span className="currency-badge">C$ · NIO</span></div>
+          <svg className="balance-engraving" aria-hidden="true" viewBox="0 0 320 320" fill="none" stroke="currentColor">
+            {Array.from({ length: 32 }, (_, i) => <ellipse key={i} cx="160" cy="160" rx="151" ry="90" transform={`rotate(${i * 5.625} 160 160)`} />)}
+          </svg>
+          <div className="balance-topline"><p className="balance-eyebrow"><Wallet className="size-4" /> {hasFunds ? (surplus < 0 ? "Te falta para cubrir la quincena" : "Disponible para gastar") : "Gastos anotados"}</p><span className="currency-badge">C$ · NIO</span></div>
           <p className={cn("balance-amount font-display tabular-nums", hasFunds && surplus < 0 ? "text-bad" : "text-fg")}>{formatMoney(hasFunds ? Math.abs(surplus) : expenses)}</p>
-          <p className="balance-caption">{received ? "Después de tus gastos, ahorros y reservas de esta quincena." : hasFunds ? "Disponible del saldo anterior mientras registrás tu pago." : "Anotá tus gastos. Cuando te paguen, registrá el monto para ver cuánto te queda."}</p>
-          {spendable < surplus && <p>Disponible según tu conteo · <strong>{formatMoney(spendable)}</strong></p>}
+          <p className="balance-caption">{received ? "Después de gastos, ahorros y reservas." : hasFunds ? "Disponible del saldo anterior mientras registrás tu pago." : "Anotá tus gastos. Cuando te paguen, registrá el monto para ver cuánto te queda."}</p>
+          {adjustment < 0 && <p className="count-note">Faltante ya descontado · <strong>{formatMoney(-adjustment)}</strong></p>}
+          {hasFunds && outlook.daily !== null && <dl className="balance-insights">
+            <div><dt>Por día · {outlook.days} {outlook.days === 1 ? "día" : "días"}</dt><dd>{formatMoney(outlook.daily)}</dd></div>
+            <div><dt>Por pagar</dt><dd>{formatMoney(addMoney(cash, account))}</dd></div>
+          </dl>}
           {canSave > 0 && <Button aria-haspopup="dialog" className="mt-6" onClick={() => { setSavingsAmount(canSave); setAddToSavingsOpen(true); }}>
             <PiggyBank className="size-4" /> Agregar a ahorros <ArrowUpRight className="size-4" />
           </Button>}
@@ -196,10 +204,10 @@ export function QuincenaPanel() {
             <p className="font-display text-xl tabular-nums">{formatMoney(reserved)}</p>
           </div>
         </div>
-        <details className="mt-3 text-sm text-muted"><summary className="cursor-pointer py-2">Pendiente para la otra quincena · <strong>{formatMoney(deferred)}</strong></summary>
-          {period.categories.filter(c => categoryPaidAmount(c) > 0 && categoryPendingAmount(c) > 0).map(c =>
+        <details className="mt-3 text-sm text-muted"><summary className="cursor-pointer py-2">Aplazado a la próxima quincena · <strong>{formatMoney(deferred)}</strong></summary>
+          {period.categories.filter(c => isDeferred(c)).map(c =>
             <button type="button" className="pending-link" key={c.id} onClick={() => showCategory(c.id)}><span>{c.name}</span><strong>{formatMoney(categoryPendingAmount(c))} ›</strong></button>)}
-          {!deferred && <p>Sin saldos pendientes de abonos parciales.</p>}
+          {!deferred && <p>Los abonos siguen reservados hasta que elijás aplazarlos.</p>}
         </details>
         {hasFunds && <div className="mt-3">
           <div className="budget-progress" role="progressbar" aria-label="Porcentaje del dinero asignado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, Math.round((1 - rate) * 100)))}>
@@ -234,7 +242,7 @@ export function QuincenaPanel() {
               <dd><MoneyAmount value={-categoryPaidAmount(category)} /></dd>
             </div>
           );})}
-          {adjustment !== 0 && <div className="flex justify-between"><dt>Ajuste del conteo inicial</dt><dd>{formatMoney(adjustment)}</dd></div>}
+          {adjustment !== 0 && <div className="flex justify-between"><dt>Ajuste del último conteo</dt><dd>{formatMoney(adjustment)}</dd></div>}
           <div className="flex flex-wrap justify-between gap-x-2">
             <dt>Apartado a ahorros</dt><dd><MoneyAmount value={-(period.setAside || 0)} /></dd>
           </div>
@@ -371,6 +379,11 @@ export function QuincenaPanel() {
                   </div>
                 </dl>
               )}
+              {paidAmount > 0 && !paid && <label className="defer-choice">
+                <input type="checkbox" checked={isDeferred(category)}
+                  onChange={e => setDeferred(category.id, e.currentTarget.checked)} />
+                Pasar el saldo pendiente a la próxima quincena
+              </label>}
               {dueDate && (
                 <time className="category-due" dateTime={dueDate}>
                   Vence {dueDate.slice(8)}/{dueDate.slice(5, 7)}
@@ -532,7 +545,7 @@ export function QuincenaPanel() {
           <div className="flex flex-col gap-3 p-5">
             <p className="text-sm text-muted">Saldo del rubro {formatMoney(paymentRemaining)}</p>
             <MoneyField label="Monto del abono" value={paymentAmount} onChange={v => { setDuplicateConfirmed(false); setPaymentAmount(v); }} />
-            {paymentAmount > 0 && paymentAmount < paymentRemaining && <p className="text-sm text-muted">Quedarán {formatMoney(subtractMoney(paymentRemaining, paymentAmount))} para la otra quincena.</p>}
+            {paymentAmount > 0 && paymentAmount < paymentRemaining && <p className="text-sm text-muted">Quedarán {formatMoney(subtractMoney(paymentRemaining, paymentAmount))} pendientes. Podés aplazarlos desde el rubro.</p>}
             {repeatedAbono && <p className="daily-note text-sm" role="status">Ya hay un abono por ese monto y concepto hoy.</p>}
             <Button disabled={paymentAmount <= 0 || paymentAmount > paymentRemaining} onClick={() => {
               if (repeatedAbono && !duplicateConfirmed) { setDuplicateConfirmed(true); return; }
