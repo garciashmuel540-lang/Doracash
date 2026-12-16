@@ -718,3 +718,57 @@ test("el último conteo sustituye al anterior y el faltante reduce el cierre una
   assert.ok(get().checkBalances(p.id, { cash: 35, account: 1000 }));
   assert.equal(remaining(), 784.99);
 });
+
+function overduePeriod(): Period {
+  const end = new Date(Date.parse(today) - 2 * 86400000).toISOString().slice(0, 10);
+  const base = start();
+  const period = { ...base, start: end, end, categories: [
+    ...base.categories,
+    { ...base.categories[0], id: "bus", name: "Transporte", items: [{ id: "bus-item", name: "Bus", amount: 80, max: 100 }] },
+  ] };
+  useFinance.setState({ periods: [period] });
+  return period;
+}
+
+test("una quincena vencida pero abierta admite abonos y varios pagos con la fecha real", () => {
+  overduePeriod();
+  assert.ok(get().setCategoryPayment("food", 50.25));
+  assert.ok(get().setCategoryPayment("food", "full"));
+  const undo = get().setCategoryPayment("bus", "full");
+  assert.ok(undo);
+  assert.equal(get().setCategoryPayment("bus", "full"), null);
+  assert.deepEqual(current().movements?.map(m => [m.date, m.amount]), [[today, 50.25], [today, 149.75], [today, 80]]);
+  assert.equal(currentBalances(current()).account, 720);
+  assert.ok(allPaymentsComplete(current()));
+  assert.ok(validDailyFields(JSON.parse(JSON.stringify(current()))));
+  assert.ok(undo());
+  assert.equal(currentBalances(current()).account, 800);
+  assert.equal(categoryPendingAmount(current().categories[1]), 80);
+  assert.ok(get().setCategoryPayment("bus", "full"));
+  assert.ok(get().setCategoryPayment("food", 0));
+  assert.equal(currentBalances(current()).account, 920);
+  assert.equal(current().status, "open");
+  assert.equal(get().periods.length, 1);
+});
+
+test("solo los pagos de rubros pueden superar el fin de la quincena abierta, nunca la fecha de hoy", () => {
+  const p = overduePeriod();
+  const payment = { ...input, categoryId: "food", location: "account" as const };
+  const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
+  const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  assert.equal(get().recordExpense(p.id, input, false), "invalid");
+  assert.equal(get().recordTransfer(p.id, "account", 10), null);
+  assert.equal(get().recordExpense(p.id, { ...payment, date: tomorrow }, false), "invalid");
+  const m = get().recordExpense(p.id, payment, false);
+  assert.ok(typeof m === "object");
+  assert.equal(get().recordExpense(p.id, payment, false), "duplicate");
+  assert.ok(get().editMovement(p.id, m, { ...payment, date: tomorrow }));
+  assert.equal(get().editMovement(p.id, m, { ...payment, date: yesterday }), null);
+  assert.equal(current().movements?.[0].date, yesterday);
+  assert.equal(currentBalances(current()).account, 920);
+  useFinance.setState({ periods: [{ ...p, status: "closed" }] });
+  assert.equal(get().setCategoryPayment("food", "full"), null);
+  useFinance.setState({ periods: [{ ...p, start: tomorrow, end: tomorrow }] });
+  assert.equal(get().setCategoryPayment("food", "full"), null);
+  assert.equal(get().recordExpense(p.id, payment, false), "invalid");
+});

@@ -31,16 +31,18 @@ function LocationSwitch({ value, change }: { value: MoneyLocation; change: (valu
 
 function QuickExpense({ period, close }: { period: Period; close: () => void }) {
   const today = todayInManagua();
-  const lastDate = today < period.end ? today : period.end.slice(0, 10);
+  const expenseEnd = today < period.end ? today : period.end.slice(0, 10);
   const [text, setText] = useState("");
   const [location, setLocation] = useState<MoneyLocation>(period.movements?.at(-1)?.location ?? "account");
-  const [date, setDate] = useState(lastDate);
+  const [chosenDate, setDate] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState("");
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState("");
   const record = useFinance(s => s.recordExpense);
   const parsed = parseExpense(text);
   const target = period.categories.find(c => c.id === categoryId);
+  const lastDate = target ? today : expenseEnd;
+  const date = chosenDate ?? lastDate;
   const origin = target ? target.moneyLocation ?? "account" : location;
   const matches = parsed ? repeatedCharges(period.movements ?? [], parsed.name, parsed.amount, date) : [];
   const fingerprint = JSON.stringify([parsed, origin, date, categoryId, matches.map(m => m.id)]);

@@ -1,5 +1,5 @@
 import type { MoneyLocation, Period } from "./finance.ts";
-import { categoryDueDate, currentSundayReserve, dayAfterPeriod } from "./finance.ts";
+import { categoryDueDate, currentSundayReserve, dayAfterPeriod, todayInManagua } from "./finance.ts";
 import { isDeferred, categoryPendingAmount, sundayBudget, totalBalance, currentBalances, dailyAllowance, availableAfterCount, sumMoney,
   subtractMoney, readAmount } from "./money.ts";
 export { afterTransfer, paymentSources, balanceFlow, totalBalance, expectedBalances, expectedAtCheck, balanceComparison, currentBalances, reconciliationAdjustment,
@@ -35,7 +35,13 @@ export function inPeriod(date: string, p: Period) {
   return validDate(date) && date >= p.start.slice(0, 10) && date < dayAfterPeriod(p);
 }
 
-export { todayInManagua } from "./finance.ts";
+export { todayInManagua };
+
+// A rubro stays payable until the user closes the period. Keep the actual
+// payment date so a late payment is not applied to an earlier balance check.
+export function canRecordPayment(p: Period, date: string, today = todayInManagua()) {
+  return p.status === "open" && validDate(date) && date >= p.start.slice(0, 10) && date <= today;
+}
 
 export function validDate(s: unknown): s is string {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;

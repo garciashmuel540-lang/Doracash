@@ -27,7 +27,7 @@ import {
   type Period,
   type Role,
 } from "./finance.ts";
-import { balanceFlow, currentBalances, totalBalance, inPeriod, savingsCapacity, spendableSurplus, updateCategoryChecks, updatePaycheckChecks, updateTransferChecks, worsensOverdraft, depositToReview, hasComparison, repeatedCharges, todayInManagua, validDate, type Balances, type Movement } from "./daily.ts";
+import { balanceFlow, currentBalances, totalBalance, canRecordPayment, inPeriod, savingsCapacity, spendableSurplus, updateCategoryChecks, updatePaycheckChecks, updateTransferChecks, worsensOverdraft, depositToReview, hasComparison, repeatedCharges, todayInManagua, validDate, type Balances, type Movement } from "./daily.ts";
 
 type Undo = () => boolean;
 
@@ -261,8 +261,9 @@ export const useFinance = create<Store>()(
         const period = openPeriod(state);
         const amount = input.amount;
         const name = input.name.trim();
-        if (period?.id !== periodId || !name || name.length > 40 || !validAmount(amount) || amount <= 0 || !["cash", "account"].includes(input.location) || !inPeriod(input.date, period) ||
-            input.date > todayInManagua()) return "invalid";
+        if (period?.id !== periodId || !name || name.length > 40 || !validAmount(amount) || amount <= 0 || !["cash", "account"].includes(input.location)) return "invalid";
+        if (input.categoryId ? !canRecordPayment(period, input.date) :
+            !inPeriod(input.date, period) || input.date > todayInManagua()) return "invalid";
         const movements = period.movements ?? [];
         if (!allowDuplicate && repeatedCharges(movements, name, amount, input.date).length) return "duplicate";
         const target = input.categoryId ? period.categories.find(c => c.id === input.categoryId) : undefined;
@@ -290,8 +291,12 @@ export const useFinance = create<Store>()(
         const amount = edit.amount;
         if (!name || name.length > 40 || !validAmount(amount, true) || !amount ||
             Math.sign(amount) !== Math.sign(original.amount)) return "Revisá el concepto y el monto.";
-        if (!validDate(edit.date) || (edit.date !== original.date && (edit.date < period.start.slice(0, 10) ||
-            edit.date > period.end.slice(0, 10) || edit.date > todayInManagua()))) return "Elegí una fecha dentro de la quincena.";
+        if (!validDate(edit.date)) return "Elegí una fecha válida.";
+        if (edit.date !== original.date) {
+          if (original.kind === "payment") {
+            if (!canRecordPayment(period, edit.date)) return "Elegí una fecha desde el inicio de la quincena hasta hoy.";
+          } else if (!inPeriod(edit.date, period) || edit.date > todayInManagua()) return "Elegí una fecha dentro de la quincena.";
+        }
         const movements = [...entries];
         movements[index] = { ...original, name, amount, date: edit.date };
         let categories = period.categories;
@@ -477,13 +482,14 @@ export const useFinance = create<Store>()(
         const state = get();
         const period = openPeriod(state);
         const category = period?.categories.find(c => c.id === categoryId);
-        if (!period || !category || !inPeriod(todayInManagua(), period)) return null;
+        const today = todayInManagua();
+        if (!period || !category || !canRecordPayment(period, today, today)) return null;
         const total = categoryTotal(category);
         const before = categoryPaidAmount(category);
         if (payment !== "full" && (!validAmount(payment) || payment > total)) return null;
         const after = payment === "full" ? total : payment;
         if (before === after) return null;
-        const m: Movement = { id: uid("mov"), kind: "payment", date: todayInManagua(), name: category.name,
+        const m: Movement = { id: uid("mov"), kind: "payment", date: today, name: category.name,
           categoryId, before, after, ...(category.deferRemainder && { deferredBefore: true }), amount: subtractMoney(after, before), location: category.moneyLocation ?? "account" };
         set(mapOpen(state, p => updateCategoryChecks(p, { ...p, movements: [...(p.movements ?? []), m],
           categories: p.categories.map(c => c === category ? { ...c, paidAmount: after, paid: total > 0 && after === total } : c) }, categoryId)));

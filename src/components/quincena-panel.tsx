@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { PageHeader, useShell } from "@/components/shell";
 import { playFeedback } from "@/lib/feedback";
 import { cn } from "@/lib/cn";
-import { forecast, comparable, repeatedCharges, todayInManagua, inPeriod, savingsCapacity } from "@/lib/daily";
+import { forecast, comparable, repeatedCharges, todayInManagua, canRecordPayment, savingsCapacity } from "@/lib/daily";
 import { ExportRubros } from "./export-rubros";
 import { Paycheck } from "./paycheck";
 import { SpendingPlanner } from "./spending-planner";
@@ -118,7 +118,8 @@ export function QuincenaPanel() {
 
   const quickIds = new Set(period.movements?.filter(m => m.kind === "expense").map(m => m.categoryId));
   const paymentCategory = period.categories.find((category) => category.id === paymentId);
-  const repeatedAbono = paymentCategory && paymentAmount > 0 && repeatedCharges(period.movements ?? [], paymentCategory.name, paymentAmount, todayInManagua()).length > 0;
+  const today = todayInManagua();
+  const repeatedAbono = paymentCategory && paymentAmount > 0 && repeatedCharges(period.movements ?? [], paymentCategory.name, paymentAmount, today).length > 0;
   const paymentRemaining = paymentCategory
     ? categoryPendingAmount(paymentCategory)
     : 0;
@@ -149,7 +150,10 @@ export function QuincenaPanel() {
   }
 
   function announceChange(message: string, undo: (() => boolean) | null) {
-    if (!undo) return;
+    if (!undo) {
+      toast.error("No se guardó el cambio. Revisá la quincena y el monto pendiente.");
+      return false;
+    }
     toast.success(message, {
       duration: 7500,
       action: {
@@ -160,13 +164,14 @@ export function QuincenaPanel() {
         },
       },
     });
+    return true;
   }
 
-  const outlook = forecast(period, todayInManagua());
+  const outlook = forecast(period, today);
   const bankBalance = totalBalance(currentBalances(period));
   const adjustment = subtractMoney(bankBalance, estimatedBankBalance(period));
   const canSave = savingsCapacity(period);
-  const todayIsInPeriod = inPeriod(todayInManagua(), period);
+  const canPay = canRecordPayment(period, today, today);
   const expenses = periodExpenses(period);
   const deferred = deferredPaymentsTotal(period);
   const surplus = periodSurplus(period);
@@ -305,6 +310,10 @@ export function QuincenaPanel() {
         </div>
       </dl>
 
+      {rubros.length > 0 && !canPay && <p className="daily-note mt-3">Podés registrar pagos desde el {period.start.slice(0, 10).split("-").reverse().join("/")}.</p>}
+      {rubros.length > 0 && today > period.end.slice(0, 10) && <p className="daily-note mt-3">
+        Esta quincena sigue abierta. Los pagos se anotan con la fecha de hoy. Si pagaste antes, podés cambiar la fecha en «Movimientos de la quincena».
+      </p>}
       {rubros.length > 0 && <div className="rubro-filters">
         <input aria-label="Buscar rubro o nota" type="search" placeholder="Buscar rubro o nota" value={search} onChange={e => setSearch(e.target.value)} />
         <select aria-label="Estado del rubro" value={filter} onChange={e => setFilter(e.target.value)}>
@@ -369,7 +378,7 @@ export function QuincenaPanel() {
                       className="size-4 shrink-0 accent-good"
                       aria-label={`Pagado: ${category.name}`}
                       checked={paid}
-                      disabled={total <= 0 || !todayIsInPeriod}
+                      disabled={total <= 0 || !canPay}
                       onChange={(event) => {
                         const checked = event.currentTarget.checked;
                         announceChange(checked ? "Pago registrado" : "Pago retirado",
@@ -422,7 +431,7 @@ export function QuincenaPanel() {
                   </RadioGroup.Item>
                 </RadioGroup.Root>
                 {!paid && total > 0 && (
-                  <Button type="button" variant="quiet" aria-haspopup="dialog" disabled={!todayIsInPeriod} className="category-abono" onClick={() => {
+                  <Button type="button" variant="quiet" aria-haspopup="dialog" disabled={!canPay} className="category-abono" onClick={() => {
                     setDuplicateConfirmed(false);
                     setPaymentAmount(0);
                     setPaymentId(category.id);
@@ -561,14 +570,12 @@ export function QuincenaPanel() {
             {repeatedAbono && <p className="daily-note text-sm" role="status">Ya hay un abono por ese monto y concepto hoy.</p>}
             <Button disabled={paymentAmount <= 0 || paymentAmount > paymentRemaining} onClick={() => {
               if (repeatedAbono && !duplicateConfirmed) { setDuplicateConfirmed(true); return; }
-              announceChange("Abono registrado", setCategoryPayment(paymentCategory.id,
-                addMoney(categoryPaidAmount(paymentCategory), paymentAmount)));
-              setPaymentId(null);
+              const undo = setCategoryPayment(paymentCategory.id, addMoney(categoryPaidAmount(paymentCategory), paymentAmount));
+              if (announceChange("Abono registrado", undo)) setPaymentId(null);
             }}>{repeatedAbono && duplicateConfirmed ? "Confirmar otro abono igual" : "Guardar abono"}</Button>
             {categoryPaidAmount(paymentCategory) > 0 && (
               <Button variant="ghost" onClick={() => {
-                announceChange("Abonos retirados", setCategoryPayment(paymentCategory.id, 0));
-                setPaymentId(null);
+                if (announceChange("Abonos retirados", setCategoryPayment(paymentCategory.id, 0))) setPaymentId(null);
               }}>Quitar abonos registrados</Button>
             )}
           </div>
