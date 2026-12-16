@@ -1,12 +1,15 @@
 @import "tailwindcss";
-@import "@fontsource/baskervville/latin-400.css";
-@import "@fontsource/baskervville/latin-500.css";
-@import "@fontsource/baskervville/latin-600.css";
-@import "@fontsource/baskervville/latin-700.css";
-@import "@fontsource/baskervville/latin-400-italic.css";
+
+@font-face {
+  font-family: "Nunito";
+  src: url("./fonts/nunito/nunito-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+}
 
 @theme {
-  --font-sans: "Bell MT", "Baskervville", Georgia, serif;
+  --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
   --font-display: var(--font-sans);
 }
 @theme inline {
@@ -16,53 +19,50 @@
   --color-gold-fill: var(--gold-fill); --color-gold-ink: var(--gold-ink);
   --color-good: var(--good); --color-bad: var(--bad); --color-overlay: var(--overlay);
 }
-/* Soft, opaque surfaces with a lit upper edge and a weighted underside. */
+/* The same light source shapes panels, buttons and inset controls in both modes. */
 :root, [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b2139; --fg: #edf8ff; --muted: #b2cce1;
-  --surface: #143552; --surface-2: #0e2a46; --line: #2e5372;
-  --gold: #91d8ff; --gold-fill: #78caff; --gold-ink: #072a47;
-  --selected: #1a527c; --selected-ink: #eff9ff; --hero-wash: #164571;
-  --good: #a9e8c7; --bad: #ffafba;
-  --red-accent: #ff8797; --red-fill: #d2183b; --red-ink: #fff7f8;
-  --companion-red: var(--bad); --companion-yellow: #ffdb9d;
-  --overlay: #061524b5;
-  --clay-light: #b2dfff41; --clay-depth: #04192ea0; --clay-cast: #031425ae;
-  --clay-knob: #f6fcff; --clay-button-light: #ffffff9c; --clay-button-depth: #07528d70;
-  --cat-0: #69c5ff; --cat-1: #ff8ea1; --cat-2: #ebc396;
-  --cat-3: #97d8c2; --cat-4: #e99c86; --cat-5: #87aefb;
-  --clay-lift: 0 12px 24px -9px var(--clay-cast), inset 2px 3px 7px var(--clay-light), inset -3px -9px 15px var(--clay-depth);
-  --clay-pill: 0 6px 10px -4px var(--clay-cast), inset 1px 2px 5px var(--clay-light), inset -1px -5px 8px var(--clay-depth);
-  --clay-accent: 0 7px 12px -4px var(--clay-cast), inset 1px 2px 5px var(--clay-button-light), inset -2px -6px 10px var(--clay-button-depth);
-  --clay-inset: inset 0 3px 7px var(--clay-depth), inset 0 -1px 2px var(--clay-light);
-  --clay-radius: 30px; --clay-hero-radius: 36px; --clay-control-radius: 18px;
+  --bg: #1c2533; --fg: #e9eff6; --muted: #bac8d9;
+  --surface: #2a374a; --surface-2: #222e40; --line: #435368;
+  --gold: #a6dcd3; --gold-fill: #a4dbd1; --gold-ink: #173e40;
+  --selected: #3c5069; --selected-ink: #e1ecff;
+  --hero-wash: #2e4d54; --good: #a5dfc5; --bad: #ffb8b3;
+  --red-accent: #ebb0a3; --red-fill: #814651; --red-ink: #fff4f3;
+  --companion-red: var(--bad); --companion-yellow: #edc598;
+  --overlay: #0f1625b8;
+  --clay-light: #c7e3ff25; --clay-depth: #101a2b52; --clay-cast: #09122291;
+  --clay-knob: #f3f7fc; --clay-button-light: #ffffff82; --clay-button-depth: #34556350;
+  --cat-0: #acc9ec; --cat-1: #e6a2a7; --cat-2: #e6c49d;
+  --cat-3: #97d5c6; --cat-4: #e7ac91; --cat-5: #b8bbe5;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e6edf4; --fg: #223650; --muted: #4b6177;
+  --surface: #f4f7fb; --surface-2: #e4ebf4; --line: #c7d4e2;
+  --gold: #22645f; --gold-fill: #316e6b; --gold-ink: #f6fffc;
+  --selected: #d6e4f5; --selected-ink: #304e73;
+  --hero-wash: #c5e5df; --good: #1b6051; --bad: #953946;
+  --red-accent: #a45049; --companion-yellow: #734922;
+  --overlay: #1b2d488a;
+  --clay-light: #ffffffeb; --clay-depth: #57739b26; --clay-cast: #516c9242;
+  --clay-button-light: #e1ffff63; --clay-button-depth: #16394470;
+  --cat-0: #426c9b; --cat-1: #a34e61; --cat-2: #845925;
+  --cat-3: #37776a; --cat-4: #96523c; --cat-5: #65669e;
+}
+:root {
+  --clay-lift: 0 10px 18px -8px var(--clay-cast),
+    inset 2px 3px 6px var(--clay-light), inset -3px -6px 12px var(--clay-depth);
+  --clay-pill: 0 5px 9px -4px var(--clay-cast),
+    inset 1px 2px 4px var(--clay-light), inset -2px -4px 7px var(--clay-depth);
+  --clay-accent: 0 6px 10px -4px var(--clay-cast),
+    inset 1px 2px 4px var(--clay-button-light), inset -2px -5px 8px var(--clay-button-depth);
+  --clay-inset: inset 1px 3px 6px var(--clay-depth), inset -1px -2px 4px var(--clay-light);
+  --clay-radius: 26px; --clay-hero-radius: 32px; --clay-control-radius: 17px;
   --clay-panel: var(--surface); --shadow: var(--clay-pill);
   --surface-edge: var(--line); --surface-focus: color-mix(in srgb, var(--gold) 17%, transparent);
   --motion-smooth: cubic-bezier(.22, 1, .36, 1);
   --motion-enter: cubic-bezier(.2, .75, .25, 1.10);
   --money-positive: var(--good); --money-negative: var(--bad);
-}
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #bed3df; --fg: #142e40; --muted: #354f60;
-  --surface: #d7e5eb; --surface-2: #cadde5; --line: #9db8c5;
-  --gold: #115778; --gold-fill: #155977; --gold-ink: #f2f9fa;
-  --selected: #a9d0db; --selected-ink: #153e51; --hero-wash: #a7cbd9;
-  --good: #15573f; --bad: #982743;
-  --red-accent: #a8334a; --companion-yellow: #754610;
-  --overlay: #0c293b70;
-  --clay-light: #ecf7fa55; --clay-depth: #244c6121; --clay-cast: #254e6533;
-  --clay-button-light: #def1f33b; --clay-button-depth: #18394738;
-  --clay-lift: 0 4px 12px -5px var(--clay-cast), inset 0 1px 0 var(--clay-light);
-  --clay-pill: 0 2px 4px -2px var(--clay-cast), inset 0 1px 0 var(--clay-light);
-  --clay-accent: 0 3px 6px -3px var(--clay-cast), inset 0 1px 0 var(--clay-button-light);
-  --clay-inset: inset 0 1px 3px var(--clay-depth);
-  --cat-0: #12618a; --cat-1: #a43651; --cat-2: #865a1e;
-  --cat-3: #236a55; --cat-4: #9a4d36; --cat-5: #475c9c;
-  --saldo-panel: #1b526b; --saldo-ink: #f3f9fa; --saldo-muted: #d7e9ee;
-  --honey: #f0c478; --honey-ink: #392c16;
-  --planning-panel: #e4d8be; --planning-edge: #bcac89;
-  --savings-panel: #c1dcd0; --savings-edge: #94b8a9;
 }
 @layer base {
   html { -webkit-font-smoothing: antialiased; background: var(--bg); color: var(--fg); }
@@ -749,7 +749,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); }
 }
 
 :where(.app-frame, .sheet) :is(button, .nav-item, summary):active:not(:disabled):not([aria-disabled="true"]) {
-  transform: translateY(2px) scale(.96, .94);
+  transform: translateY(1px) scale(.985);
   transition-duration: 90ms;
 }
 
@@ -924,37 +924,4 @@ h1, h2, h3, .font-display { font-family: var(--font-display); }
   .empty-balance-icon { width: 44px; height: 44px; margin-bottom: 10px; }
   .empty-balance-tags { margin-top: 12px; padding-top: 10px; }
   .sheet > div.mb-4 { margin-bottom: 8px; }
-}
-
-/* Light surfaces distinguish the available balance, planning and savings. */
-[data-theme="light"] .balance-overview { background: var(--surface-2); }
-[data-theme="light"] .balance-main {
-  --fg: var(--saldo-ink); --muted: var(--saldo-muted); --gold: var(--honey);
-  --gold-fill: var(--honey); --gold-ink: var(--honey-ink);
-  --bad: #ffd0d6; --line: #64899a;
-  color: var(--fg); background: var(--saldo-panel);
-}
-[data-theme="light"] .balance-details { background: var(--hero-wash); }
-[data-theme="light"] .balance-details .budget-progress { background: #83aebf; }
-[data-theme="light"] .balance-details .material-button[data-variant="quiet"] {
-  background: #c7dfe7; border-color: #769eae;
-}
-[data-theme="light"] .daily-tools { background: #ccdee7; }
-[data-theme="light"] .spending-tools {
-  background: var(--planning-panel); border-color: var(--planning-edge);
-}
-[data-theme="light"] .bank-summary,
-[data-theme="light"] .savings-page > .hero-card {
-  background: var(--savings-panel); border-color: var(--savings-edge);
-}
-[data-theme="light"] .mobile-navigation {
-  --muted: #d8e6eb; --gold-fill: #afd4df; --gold-ink: #113749;
-  background: #244657; border-color: #244657;
-}
-[data-theme="light"] .desktop-sidebar { background: #adc6d3; }
-[data-theme="light"] .desktop-sidebar .nav-item[aria-current="page"] {
-  background: var(--gold-fill); color: var(--gold-ink);
-}
-[data-theme="light"] :is(.rubro-filters, .daily-form) :is(input:not([type=checkbox]), select) {
-  border-color: #7492a1;
 }

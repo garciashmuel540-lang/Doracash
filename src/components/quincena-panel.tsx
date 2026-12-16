@@ -1,7 +1,7 @@
 import { budgetSurplus, isDeferred, subtractMoney, sumMoney, addMoney, currentBalances, totalBalance, paymentSources } from "@/lib/money";
 import * as RadioGroup from "@radix-ui/react-radio-group";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, ChevronDown, Pencil, Plus, PiggyBank, Trash2, Wallet, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Pencil, Plus, PiggyBank, Trash2, X } from "lucide-react";
 import { feedbackToast as toast } from "@/lib/feedback-toast";
 import { MoneyAmount, Button, Modal, MoneyField } from "@/components/ui";
 import { Link } from "@tanstack/react-router";
@@ -35,6 +35,16 @@ import {
   savingsRate,
 } from "@/lib/finance";
 import { useFinance } from "@/lib/store";
+
+function ClayWallet() {
+  return (
+    <span className="clay-wallet" aria-hidden="true">
+      <span className="wallet-card" />
+      <span className="wallet-coin" />
+      <span className="wallet-pocket" />
+    </span>
+  );
+}
 
 export function QuincenaPanel() {
   const { openRecovery } = useShell();
@@ -83,17 +93,16 @@ export function QuincenaPanel() {
   if (!period) {
     return (
       <div className="dashboard-home">
-        <PageHeader title="Mi quincena" lede="Un espacio para tu dinero y tus próximos pasos." />
-        <BankAccess />
+        <PageHeader title="Mi quincena" lede={periods.length ? "Historial y nueva quincena" : "Gastos y ahorros"} />
         <section className="empty-balance hero-card">
-          <span className="empty-balance-icon" aria-hidden="true"><Wallet className="size-7" /></span>
-          <h2>{periods.length ? "Tu quincena está cerrada" : "Tus quincenas"}</h2>
+          <ClayWallet />
+          <h2>{periods.length ? "Quincena cerrada" : "Organizá tu dinero"}</h2>
           <p>{periods.length
             ? "Podés consultar las quincenas anteriores en el historial."
-            : "Si ya registraste gastos o ahorros, recuperá tu respaldo antes de abrir otra quincena."}</p>
+            : "Si ya tenías gastos o ahorros, recuperá tu respaldo antes de crear una quincena."}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             {periods.length ? (
-              <Link className="material-button inline-flex min-h-11 items-center px-5" to="/historial">Ver historial</Link>
+              <Link data-variant="primary" className="material-button inline-flex min-h-11 items-center px-5" to="/historial">Ver historial</Link>
             ) : (
               <Button onClick={openRecovery}>Recuperar mis registros</Button>
             )}
@@ -101,8 +110,8 @@ export function QuincenaPanel() {
               {periods.length ? "Abrir la siguiente" : "Crear quincena"} <ArrowUpRight className="size-4" />
             </Button>
           </div>
-          <div className="empty-balance-tags"><span><Wallet className="size-4" /> Tus gastos</span><span><PiggyBank className="size-4" /> Tus ahorros</span></div>
         </section>
+        <div className="mt-4"><BankAccess /></div>
       </div>
     );
   }
@@ -164,6 +173,7 @@ export function QuincenaPanel() {
   const { cash, account } = pendingMoneyLocations(period);
   const rate = savingsRate(period);
   const hasFunds = periodFunds(period) > 0;
+  const balanceLabel = formatMoney(hasFunds ? Math.abs(surplus) : expenses);
   const received = period.income > 0;
   const reserved = subtractMoney(periodFunds(period), expenses, budgetSurplus(period, currentSundayReserve(period)));
 
@@ -176,11 +186,13 @@ export function QuincenaPanel() {
 
       <section className="hero-card balance-overview">
         <div className="balance-main">
-          <svg className="balance-engraving" aria-hidden="true" viewBox="0 0 320 320" fill="none" stroke="currentColor">
-            {Array.from({ length: 32 }, (_, i) => <ellipse key={i} cx="160" cy="160" rx="151" ry="90" transform={`rotate(${i * 5.625} 160 160)`} />)}
-          </svg>
-          <div className="balance-topline"><p className="balance-eyebrow"><Wallet className="size-4" /> {hasFunds ? (surplus < 0 ? "Te falta para cubrir la quincena" : "Disponible para gastar") : "Gastos anotados"}</p><span className="currency-badge">C$ · NIO</span></div>
-          <p className={cn("balance-amount font-display tabular-nums", hasFunds && surplus < 0 ? "text-bad" : "text-fg")}>{formatMoney(hasFunds ? Math.abs(surplus) : expenses)}</p>
+          <div className="balance-head" data-long={balanceLabel.length > 11}>
+            <div className="min-w-0">
+              <p className="balance-eyebrow">{hasFunds ? (surplus < 0 ? "Te falta para cubrir la quincena" : "Disponible para gastar") : "Gastos anotados"}</p>
+              <p className={cn("balance-amount font-display tabular-nums", hasFunds && surplus < 0 ? "text-bad" : "text-fg")}>{balanceLabel}</p>
+            </div>
+            <ClayWallet />
+          </div>
           <p className="balance-caption">{received ? "Después de gastos, ahorros y reservas." : hasFunds ? "Disponible del saldo anterior mientras registrás tu pago." : "Anotá tus gastos. Cuando te paguen, registrá el monto para ver cuánto te queda."}</p>
           {adjustment < 0 && <p className="count-note">Faltante ya descontado · <strong>{formatMoney(-adjustment)}</strong></p>}
           {hasFunds && outlook.daily !== null && <dl className="balance-insights">
