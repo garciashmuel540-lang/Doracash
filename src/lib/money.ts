@@ -37,7 +37,8 @@ export function validAmount(value: unknown, signed = false): value is number {
     (signed || value >= 0) && roundMoney(value) === value;
 }
 export function readAmount(raw: string, signed = false): number | null {
-  const input = raw.trim().replace(/^C\$\s*/i, "");
+  const normalized = raw.trim().replaceAll("−", "-");
+  const input = normalized.replace(/^(-?)\s*C\$\s*/i, "$1");
   const grouped = /^-?\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(input);
   const value = grouped ? input.replaceAll(",", "") : input.replace(",", ".");
   if (!/^-?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null;
@@ -349,7 +350,7 @@ function mapChecks(record: Reconciliation, adjust: (check: BalanceCheck) => Bala
 export function updatePaycheckChecks(period: Period, amount: number, receivedOn?: string) {
   if (!period.reconciliation) return undefined;
   return mapChecks(period.reconciliation, check => {
-    const previous = check.incomeAtCount ?? (period.incomeReceivedOn && period.incomeReceivedOn < check.date ? period.income : 0);
+    const previous = check.incomeAtCount ?? (period.incomeReceivedOn ? (period.incomeReceivedOn < check.date ? period.income : 0) : period.income);
     const included = receivedOn && receivedOn !== check.date ? receivedOn < check.date : previous > 0;
     const incomeAtCount = included ? amount : 0;
     return { ...check, incomeAtCount, flow: { ...check.flow, account: addMoney(check.flow.account, incomeAtCount, -previous) } };

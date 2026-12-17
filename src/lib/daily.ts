@@ -51,10 +51,11 @@ export function validDate(s: unknown): s is string {
 
 export function parseExpense(text: string) {
   const match = /^(?:C\$\s*)?([\d.,]+)\s+(.+)$/i.exec(text.trim());
-  if (!match || !match[2].trim() || match[2].length > 40) return null;
+  const name = match?.[2].trim();
+  if (!match || !name || name.length > 40) return null;
   const amount = readAmount(match[1]);
   if (amount === null || amount <= 0) return null;
-  return { amount, name: match[2].trim() };
+  return { amount, name };
 }
 
 export function comparable(name: string) {
