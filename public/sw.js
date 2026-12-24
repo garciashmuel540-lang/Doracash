@@ -41,8 +41,8 @@ self.addEventListener("fetch", event => {
       (await (await caches.open(cacheName)).match(url.pathname)) ?? Response.error()
     ));
   } else if (publicFiles.has(url.pathname)) {
-    event.respondWith((async () =>
-      (await (await caches.open(cacheName)).match(url.pathname)) ?? fetch(request)
+    event.respondWith((async () => {
+      try { const fresh = await fetch(request); if (fresh.ok) { const cache = await caches.open(cacheName); void cache.put(request, fresh.clone()); } return fresh; } catch { return (await (await caches.open(cacheName)).match(url.pathname)) ?? Response.error(); } }
     )());
   }
 });
