@@ -344,12 +344,12 @@ export function QuincenaPanel() {
                   <ChevronDown className={cn("size-4 shrink-0 text-muted", open && "rotate-180")} />
                 </button></h3>
                 <button type="button" className="rubro-amount" aria-label={`Editar monto de ${category.name}`} onClick={() => {
-                  setEditingCategory(category.id); setOpenIds(prev => ({ ...prev, [category.id]: true })); setCategoryAmount(total);
+                  if (category.items.length === 1) { setEditingCategory(prev => (prev === category.id ? null : prev)); setOpenIds(prev => ({ ...prev, [category.id]: !open })); return; } setEditingCategory(category.id); setOpenIds(prev => ({ ...prev, [category.id]: true })); setCategoryAmount(total);
                 }}><MoneyAmount value={total} outflow={hasOutflow} /></button>
               </div>
               {!open && category.note && <p className="rubro-note-preview">{category.note}</p>}
               {open && <div id={`category-${category.id}`}>
-                <div className="rubro-config">
+                <div className="rubro-config py-2 gap-2">
                   <div className="flex items-center gap-2 mt-1">
                     <button
                       onClick={(e) => { e.stopPropagation(); setCategoryRole(category.id, "need"); }}
@@ -410,7 +410,7 @@ export function QuincenaPanel() {
                   Vence {dueDate.slice(8)}/{dueDate.slice(5, 7)}
                 </time>
               )}
-              <div className="category-actions">
+              <div className="category-actions gap-2 py-1.5">
                 <RadioGroup.Root
                   aria-label={`Dónde dejar el dinero de ${category.name}`}
                   orientation="horizontal"
@@ -447,7 +447,7 @@ export function QuincenaPanel() {
               </label>
 
               <CategoryPayments period={period} categoryId={category.id} />
-                <div className="category-content p-4 border-t border-line bg-surface-2/50">
+                <div className="category-content p-3 border-t border-line bg-surface-2/50">
                   <ul className="flex flex-col gap-4">
                     {category.items.map((item) => (
                       <ItemRow
@@ -464,13 +464,13 @@ export function QuincenaPanel() {
                     ))}
                   </ul>
 
-                  {editingCategory === category.id && (
+                  {editingCategory === category.id && category.items.length !== 1 && (
                     <div className="mt-3 rounded-xl border border-line bg-surface p-3 flex flex-col gap-3">
                       <p className="text-sm font-medium">Monto de {category.name}</p>
                       <MoneyField label="Monto del rubro" value={categoryAmount} onChange={setCategoryAmount} outflow={hasOutflow} />
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-nowrap items-center gap-2">
                         <Button
-                          full
+                          className="flex-1"
                           onClick={() => {
                             const otherTotal = sumMoney(category.items.slice(1).map(i => i.amount));
                             const first = category.items[0];
@@ -488,7 +488,7 @@ export function QuincenaPanel() {
                         >
                           Guardar monto
                         </Button>
-                        <Button variant="ghost" onClick={() => setEditingCategory(null)}>
+                        <Button variant="ghost" className="shrink-0" aria-label="Cerrar edición de monto" onClick={() => setEditingCategory(null)}>
                           <X className="size-4" />
                         </Button>
                       </div>
