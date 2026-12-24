@@ -17,6 +17,7 @@ self.addEventListener("install", event => {
     await cache.addAll([...pages, ...shellFiles].map(path =>
       new Request(path, { credentials: "omit", redirect: "error", cache: "reload" })
     ));
+    await self.skipWaiting();
   })());
 });
 
