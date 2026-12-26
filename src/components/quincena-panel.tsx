@@ -197,19 +197,15 @@ export function QuincenaPanel() {
 
       <section className="hero-card balance-overview">
         <div className="balance-main">
-          <div className="balance-head" data-long={balanceLabel.length > 11}>
+          <div className="balance-head" data-long={formatMoney(totalDevengar).length > 11}>
             <div className="min-w-0">
-              <p className="balance-eyebrow">{hasFunds ? (surplus < 0 ? "Te falta para cubrir la quincena" : "Disponible para gastar") : "Gastos anotados"}</p>
-              <p className={cn("balance-amount font-display tabular-nums", hasFunds && surplus < 0 ? "text-bad" : "text-fg")}>{balanceLabel}</p>
+              <p className="balance-eyebrow">Total a devengar</p>
+              <p className={cn("balance-amount font-display tabular-nums", proposedExceeded ? "text-bad" : "text-fg")}>{formatMoney(totalDevengar)}</p>
             </div>
             <ClayWallet />
           </div>
-          <p className="balance-caption">{received ? "Después de gastos, ahorros y reservas." : hasFunds ? "Disponible del saldo anterior mientras registrás tu pago." : "Anotá tus gastos. Cuando te paguen, registrá el monto para ver cuánto te queda."}</p>
+          <div className="budget-progress mt-3" role="progressbar" aria-label="Progreso sobre salario general propuesto de C$6,000" aria-valuemin={0} aria-valuemax={100} aria-valuenow={proposedPercent}><span className={proposedExceeded ? "is-over-proposed" : undefined} style={{ width: `${proposedPercent}%` }} /></div>{proposedExceeded ? <p className="mt-2 text-xs font-medium text-bad">Excedido por {formatMoney(subtractMoney(totalDevengar, PROPOSED_SALARY))} de C$6,000</p> : received && realSalarySurplus > 0 ? <p className="mt-2 text-xs font-medium text-good">Te sobran {formatMoney(realSalarySurplus)} · Ahorralo</p> : !received ? <p className="mt-2 text-xs text-muted">{formatMoney(proposedRemaining)} libres de C$6,000</p> : null}
           {adjustment < 0 && <p className="count-note">Faltante ya descontado · <strong>{formatMoney(-adjustment)}</strong></p>}
-          {hasFunds && outlook.daily !== null && <dl className="balance-insights">
-            <div><dt>Por día · {outlook.days} {outlook.days === 1 ? "día" : "días"}</dt><dd>{formatMoney(outlook.daily)}</dd></div>
-            <div><dt>Por pagar</dt><dd>{formatMoney(addMoney(cash, account))}</dd></div>
-          </dl>}
           {canSave > 0 && <Button aria-haspopup="dialog" className="mt-6" onClick={() => { setSavingsAmount(canSave); setAddToSavingsOpen(true); }}>
             <PiggyBank className="size-4" /> Agregar a ahorros <ArrowUpRight className="size-4" />
           </Button>}
@@ -226,19 +222,13 @@ export function QuincenaPanel() {
             <p className="text-muted">Ahorros y reservas</p>
             <p className="font-display text-xl tabular-nums">{formatMoney(reserved)}</p>
           </div>
-        </div><div className="proposed-salary-summary mt-4 border-t border-line pt-4"><div className="flex items-start justify-between gap-4 text-sm"><div className="min-w-0"><p className="font-medium text-fg">Total a devengar del salario</p><p className="text-xs text-muted">Gastos ({formatMoney(expenses)}) + ahorros y reservas ({formatMoney(reserved)}) frente a {formatMoney(PROPOSED_SALARY)} propuestos</p></div><p className={cn("font-display text-xl tabular-nums shrink-0", proposedExceeded ? "text-bad" : "text-fg")}>{formatMoney(totalDevengar)}</p></div><div className="budget-progress mt-2" role="progressbar" aria-label="Progreso sobre salario general propuesto de C$6,000" aria-valuemin={0} aria-valuemax={100} aria-valuenow={proposedPercent}><span className={proposedExceeded ? "is-over-proposed" : undefined} style={{ width: `${proposedPercent}%` }} /></div>{proposedExceeded && <p className="mt-2 text-xs font-medium text-bad">Te has pasado por {formatMoney(subtractMoney(totalDevengar, PROPOSED_SALARY))} de tu salario general propuesto (C$6,000).</p>}{!proposedExceeded && !received && <p className="mt-2 text-xs text-muted">Disponible sobre salario propuesto: <strong>{formatMoney(proposedRemaining)}</strong></p>}{received && realSalarySurplus > 0 && <p className="mt-2 text-xs font-medium text-good">Te sobran {formatMoney(realSalarySurplus)}. Ahorralo esta quincena.</p>}</div>
+        </div>
           
-        <details className="mt-3 text-sm text-muted"><summary className="cursor-pointer py-2">Aplazado a la próxima quincena · <strong>{formatMoney(deferred)}</strong></summary>
+        {deferred > 0 && <details className="mt-3 text-sm text-muted"><summary className="cursor-pointer py-2">Aplazado a la próxima quincena · <strong>{formatMoney(deferred)}</strong></summary>
           {period.categories.filter(c => isDeferred(c)).map(c =>
             <button type="button" className="pending-link" key={c.id} onClick={() => showCategory(c.id)}><span>{c.name}</span><strong>{formatMoney(categoryPendingAmount(c))} ›</strong></button>)}
           {!deferred && <p>Los abonos siguen reservados hasta que elijás aplazarlos.</p>}
-        </details>
-        {hasFunds && <div className="mt-3">
-          <div className="budget-progress" role="progressbar" aria-label="Porcentaje del dinero asignado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, Math.round((1 - rate) * 100)))}>
-            <span style={{ width: `${Math.min(100, Math.max(0, (1 - rate) * 100))}%` }} />
-          </div>
-          <p className="mt-2 text-xs text-muted">Margen libre · {Math.round(rate * 100)}%</p>
-        </div>}
+        </details>}
         </div>
       </section>
 
