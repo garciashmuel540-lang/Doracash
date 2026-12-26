@@ -1,171 +1,110 @@
-/* Doracash — NovaNest / iOS Liquid Glass Layer (60fps tuned)
- * - Rich deep-blue -> red -> golden-yellow ambient backdrop in BOTH themes
- * - Removes stacked nested backdrop-filter passes to eliminate navigation lag
- * - Springy iOS / HyperOS pill & icon animations on navigation bars
+/* Doracash — iOS 26 Liquid Glass Pro (Legible & Minimalist)
+ * Prioridad: 70% usabilidad/legibilidad, 30% estética
+ * Sin transition: all, animaciones ligeras y backdrop-filter seguro
  */
 
-:root, [data-theme="dark"] {
-  --bg: #070d1f;
-  --fg: #f7faff;
-  --muted: #c8d4e5;
+/* ==========================================================================
+   1. VARIABLES BASE & MODO OSCURO (Apple Wallet Refinado)
+   ========================================================================== */
+:root,
+[data-theme="dark"] {
+  --font-sf: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
 
-  --glass-bg: rgba(0, 0, 0, 0.38);
-  --glass-bg-solid: rgba(12, 17, 28, 0.88);
-  --glass-bg-hero: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.11) 0%,
-    rgba(0, 0, 0, 0.30) 56%,
-    rgba(255, 190, 92, 0.14) 100%
-  );
-  --glass-bg-inset: rgba(0, 0, 0, 0.32);
-  --glass-bg-hover: rgba(255, 255, 255, 0.11);
-  --glass-bg-sheet: rgba(10, 15, 28, 0.82);
-  --glass-bg-dock: rgba(10, 15, 28, 0.82);
+  --bg: #080b14;
+  --fg: #f8fafc;
+  --muted: #cbd5e1;
+  --danger: #fda4af;
+  --success: #6ee7b7;
+  --accent: #38bdf8;
 
-  --glass-border: rgba(255, 255, 255, 0.34);
-  --glass-border-strong: rgba(255, 255, 255, 0.48);
-  --glass-border-subtle: rgba(255, 255, 255, 0.18);
+  --glass-bg: rgba(18, 22, 34, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 24px rgba(0, 0, 0, 0.32);
 
-  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.30),
-    inset 1px 0 0 rgba(255, 255, 255, 0.10);
-  --glass-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
-  --glass-shadow-pill: 0 3px 10px rgba(0, 0, 0, 0.18);
-  --glass-inset-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.30),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.12);
-  --glass-accent-glow: 0 8px 22px -6px rgba(130, 224, 208, 0.50),
-    inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  --input-bg: rgba(255, 255, 255, 0.08);
+  --input-border: rgba(255, 255, 255, 0.14);
+  --input-placeholder: #94a3b8;
 
-  /* Smooth mobile GPU-friendly glass blur */
-  --glass-blur: none;
-  --glass-blur-heavy: none !important;
-  --glass-radius-lg: 36px;
-  --glass-radius-md: 28px;
-  --glass-radius-sm: 20px;
+  --primary-bg: linear-gradient(180deg, #2997ff 0%, #0a84ff 100%);
+  --primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(10, 132, 255, 0.32);
 
-  --surface: rgba(0, 0, 0, 0.30);
-  --surface-2: rgba(0, 0, 0, 0.34);
-  --line: rgba(255, 255, 255, 0.32);
-  --hero-wash: rgba(0, 0, 0, 0.22);
-  --overlay: rgba(4, 7, 14, 0.54);
-
-  --bg-gradient: linear-gradient(
-    138deg,
-    #081433 0%,
-    #141e4d 28%,
-    #6e1e36 64%,
-    #c45124 85%,
-    #d69b27 100%
-  );
-  --spring-ios: cubic-bezier(0.22, 1, 0.36, 1);
-  --spring-hyper: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --nav-bg: rgba(18, 22, 34, 0.88);
+  --nav-border: rgba(255, 255, 255, 0.14);
 }
 
-/* Light mode: iOS Liquid Glass over crisp Doraemon background */
+/* ==========================================================================
+   2. VARIABLES MODO CLARO (Doraemon Ultra Legible)
+   ========================================================================== */
 [data-theme="light"] {
-  --bg: #e2e8f0;
-  --fg: #ffffff;
-  --muted: rgba(255, 255, 255, 0.92);
-  --gold: #7dd3fc;
-  --gold-fill: #2f9fe8;
-  --gold-ink: #ffffff;
-  --selected: rgba(255, 255, 255, 0.22);
-  --selected-ink: #ffffff;
-  --good: #34d399;
-  --bad: #ff9ebb;
-  --glass-bg: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.30) 0%,
-    rgba(15, 23, 42, 0.28) 55%,
-    rgba(255, 255, 255, 0.16) 100%
-  );
-  --glass-bg-solid: rgba(15, 23, 42, 0.88);
-  --glass-bg-hero: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.30) 0%,
-    rgba(15, 23, 42, 0.28) 55%,
-    rgba(255, 255, 255, 0.16) 100%
-  );
-  --glass-bg-inset: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(15, 23, 42, 0.26) 55%,
-    rgba(255, 255, 255, 0.14) 100%
-  );
-  --glass-bg-hover: rgba(255, 255, 255, 0.22);
-  --glass-bg-sheet: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.30) 0%,
-    rgba(15, 23, 42, 0.28) 55%,
-    rgba(255, 255, 255, 0.16) 100%
-  );
-  --glass-bg-dock: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.30) 0%,
-    rgba(15, 23, 42, 0.28) 55%,
-    rgba(255, 255, 255, 0.16) 100%
-  );
-  --glass-border: rgba(255, 255, 255, 0.62);
-  --glass-border-strong: rgba(255, 255, 255, 0.68);
-  --glass-border-subtle: rgba(255, 255, 255, 0.45);
-  --glass-specular: inset 0 2px 3px rgba(255, 255, 255, 0.80),
-    inset 0 -2px 6px rgba(15, 23, 42, 0.18),
-    inset 1px 0 2px rgba(255, 255, 255, 0.45);
-  --glass-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.80),
-    inset 0 -2px 6px rgba(15, 23, 42, 0.18),
-    inset 1px 0 2px rgba(255, 255, 255, 0.45),
-    0 12px 30px rgba(15, 23, 42, 0.18);
-  --glass-shadow-pill: inset 0 2px 3px rgba(255, 255, 255, 0.80),
-    inset 0 -2px 6px rgba(15, 23, 42, 0.18),
-    inset 1px 0 2px rgba(255, 255, 255, 0.45),
-    0 12px 30px rgba(15, 23, 42, 0.18);
-  --glass-inset-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.65),
-    inset 0 -2px 5px rgba(15, 23, 42, 0.16);
-  --glass-accent-glow: inset 0 2px 3px rgba(255, 255, 255, 0.78),
-    inset 0 -3px 6px rgba(3, 105, 161, 0.38),
-    0 8px 20px rgba(14, 165, 233, 0.35);
-  --glass-blur: blur(22px) saturate(150%);
-  --glass-blur-heavy: blur(24px) saturate(160%) !important;
-  --glass-radius-lg: 30px;
-  --glass-radius-md: 30px;
-  --glass-radius-sm: 20px;
-  --surface: rgba(255, 255, 255, 0.22);
-  --surface-2: rgba(15, 23, 42, 0.24);
-  --line: rgba(255, 255, 255, 0.62);
-  --hero-wash: transparent;
-  --overlay: rgba(15, 23, 42, 0.36);
-  --bg-gradient: url("/doraemon-light-bg.jpg") center / cover no-repeat;
-  --spring-ios: cubic-bezier(0.22, 1, 0.36, 1);
-  --spring-hyper: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --bg: #ebf2fa;
+  --fg: #0f172a;
+  --muted: #475569;
+  --danger: #be123c;
+  --success: #047857;
+  --accent: #0369a1;
+
+  --glass-bg: rgba(255, 255, 255, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.92);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 4px 20px rgba(15, 23, 42, 0.06);
+
+  --input-bg: rgba(241, 245, 249, 0.94);
+  --input-border: rgba(15, 23, 42, 0.14);
+  --input-placeholder: #64748b;
+
+  --primary-bg: linear-gradient(180deg, #1a8cff 0%, #0071e3 100%);
+  --primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 113, 227, 0.28);
+
+  --nav-bg: rgba(255, 255, 255, 0.88);
+  --nav-border: rgba(15, 23, 42, 0.08);
 }
 
-html, body {
-  background-color: var(--bg);
+/* ==========================================================================
+   3. TIPOGRAFÍA GLOBAL SF PRO & ALINEACIÓN NUMÉRICA
+   ========================================================================== */
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-body {
-  position: relative;
-  isolation: isolate;
+h1, h2, h3, h4,
+.balance-main h1,
+.balance-main h2,
+.category-card h3 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
-/* Single backdrop layer (zero scroll repaint cost, no blur or will-change) */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--bg-gradient);
+p, small, .subtitle, .hint, .muted {
+  font-size: max(0.875rem, 1em);
+  line-height: 1.45;
 }
 
-/* Lightweight page enter transition (opacity + translateY only, 140ms) */
-.page-content {
-  animation: doracash-ios-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both !important; contain: layout style;
+.rubro-amount,
+.amount,
+.price,
+.balance-value,
+.balance-main strong,
+.balance-summary strong,
+.stat-value,
+[data-amount],
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
 }
 
-@keyframes doracash-ios-enter {
+/* ==========================================================================
+   4. ANIMACIÓN Y FLUIDEZ (.page-content + transiciones específicas)
+   ========================================================================== */
+@keyframes pageEnterLiquid {
   from {
     opacity: 0;
-    transform: translate3d(0, 4px, 0);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -173,295 +112,83 @@ body::before {
   }
 }
 
-/* Primary glass panels — no backdrop-filter and single-layer shadow for 60fps scroll */
+.page-content {
+  animation: pageEnterLiquid 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform: none;
+}
+
+button,
+a,
+input,
+select,
+textarea,
 .card,
-.category-card,
-.hero-card,
-.companion-panel,
-.feedback-settings,
-.daily-tools,
-.spending-tools,
-.history-page article {
-  background: var(--glass-bg) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-radius: var(--glass-radius-lg) !important;
-  box-shadow: var(--glass-shadow) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  background-clip: padding-box;
+.rubro-amount,
+.mobile-navigation a,
+.mobile-navigation button {
+  transition-property: background-color, border-color, transform, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.category-card,
-.spending-tools {
-  border-radius: var(--glass-radius-md) !important;
-}
-
-/* Hero Quincena & Ahorro card */
-.balance-overview {
-  padding: 8px;
-  border-radius: var(--glass-radius-lg) !important;
-  background: var(--glass-bg) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-shadow) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-.balance-main {
-  position: relative;
-  overflow: hidden;
-  background: var(--glass-bg-hero) !important;
-  border: 1px solid var(--glass-border-strong) !important;
-  border-radius: calc(var(--glass-radius-lg) - 8px) !important;
-  box-shadow: var(--glass-shadow-pill) !important;
-}
-
-.balance-main::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    125deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.03) 40%,
-    transparent 64%
-  );
-  border-radius: inherit;
-}
-
-.balance-main > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* Nested chips & inputs — NO redundant nested backdrop-filter (eliminates lag) */
-.balance-insights > div,
-.rubro-amount {
-  background: var(--glass-bg-inset) !important;
-  border: 1px solid var(--glass-border-subtle) !important;
-  border-radius: var(--glass-radius-sm) !important;
-  box-shadow: var(--glass-inset-shadow) !important;
-}
-
-.balance-details .budget-progress {
-  background: var(--glass-bg-inset);
-  border: 1px solid var(--glass-border-subtle);
-  box-shadow: var(--glass-inset-shadow);
-}
-
-.balance-details .budget-progress > span {
-  box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 60%, transparent);
-}
-
-/* Floating glass navigation docks with iOS / HyperOS spring animations */
-.desktop-sidebar {
-  background: var(--glass-bg-dock) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-radius: var(--glass-radius-lg) !important;
-  box-shadow: var(--glass-shadow), var(--glass-specular) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  transform: translateZ(0);
-}
-
-.mobile-navigation {
-  background: var(--glass-bg-dock) !important;
-  border: 1px solid var(--glass-border-strong) !important;
-  border-radius: var(--glass-radius-lg) !important;
-  box-shadow: var(--glass-shadow) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  transform: translateZ(0);
-}
-
-.desktop-sidebar .nav-item,
-.mobile-navigation .nav-item {
-  position: relative;
-  border-radius: 26px !important;
-  border: 1px solid transparent;
-  transform: translateZ(0);
-  transition:
-    transform 240ms var(--spring-hyper),
-    background-color 200ms var(--spring-ios),
-    border-color 200ms var(--spring-ios),
-    color 180ms var(--spring-ios);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.desktop-sidebar .nav-item > svg,
-.mobile-navigation .nav-item > svg {
-  transition: transform 280ms var(--spring-hyper);
-}
-
-.desktop-sidebar .nav-item:active,
-.mobile-navigation .nav-item:active {
-  transform: scale(0.88) !important;
-  transition-duration: 90ms;
-}
-
-.desktop-sidebar .nav-item:active > svg,
-.mobile-navigation .nav-item:active > svg {
-  transform: scale(0.86);
-}
-
-.desktop-sidebar .nav-item:not([aria-current="page"]):hover,
-.mobile-navigation .nav-item:not([aria-current="page"]):hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-subtle);
-}
-
-.desktop-sidebar .nav-item[aria-current="page"],
-.mobile-navigation .nav-item[aria-current="page"] {
-  background: linear-gradient(
-    145deg,
-    var(--gold-fill),
-    color-mix(in srgb, var(--gold-fill) 78%, #ffffff)
-  ) !important;
-  color: var(--gold-ink) !important;
-  border-color: rgba(255, 255, 255, 0.56) !important;
-  box-shadow: var(--glass-accent-glow) !important;
-  animation: nav-pill-pop 340ms var(--spring-hyper) both;
-}
-
-.mobile-navigation .nav-item[aria-current="page"] > svg {
-  transform: translateY(-2px) scale(1.14);
-}
-
-.desktop-sidebar .nav-item[aria-current="page"] > svg {
-  transform: scale(1.12);
-}
-
-@keyframes nav-pill-pop {
-  0% {
-    transform: scale(0.86);
-    opacity: 0.85;
+@media (prefers-reduced-motion: reduce) {
+  .page-content {
+    animation: none;
+    transform: none;
   }
-  65% {
-    transform: scale(1.04);
-    opacity: 1;
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  .card,
+  .rubro-amount,
+  .mobile-navigation a,
+  .mobile-navigation button {
+    transition-duration: 0ms;
   }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-/* Header controls & buttons — fast GPU transitions only */
-.header-controls .material-icon,
-.sheet button[aria-label="Cerrar"],
-.companion-restore {
-  background: var(--glass-bg) !important;
-  border: 1px solid var(--glass-border) !important;
-  color: var(--fg) !important;
-  box-shadow: var(--glass-shadow-pill) !important;
-  transition: transform 200ms var(--spring-hyper);
-}
-
-.material-button {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-sm);
-  box-shadow: var(--glass-shadow-pill);
-  transition: transform 180ms var(--spring-hyper), opacity 160ms var(--spring-ios);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.material-button[data-variant="primary"],
-.chat-composer .material-button[data-variant="primary"] {
-  background: linear-gradient(
-    145deg,
-    var(--gold-fill),
-    color-mix(in srgb, var(--gold-fill) 78%, #ffffff)
-  ) !important;
-  color: var(--gold-ink) !important;
-  border-color: rgba(255, 255, 255, 0.54) !important;
-  box-shadow: var(--glass-accent-glow) !important;
-}
-
-.material-button[data-variant="ghost"],
-.daily-actions-main > button:last-child {
-  background: var(--glass-bg) !important;
-  border-color: var(--glass-border-subtle) !important;
-}
-
-.material-button[data-variant="danger"] {
-  background: color-mix(in srgb, var(--bad) 20%, transparent) !important;
-  border-color: color-mix(in srgb, var(--bad) 46%, transparent) !important;
-}
-
-.material-button:active:not(:disabled),
-.header-controls .material-icon:active,
-.companion-restore:active {
-  transform: scale(0.93);
-}
-
-/* Recessed inputs (no nested blur for silky scroll) */
-.field,
-.rubro-filters :is(input, select),
-.daily-form > label :is(input:not([type=checkbox]), select),
-.sheet :is(input:not([type=checkbox], [type=range]), textarea, select),
-.chat-composer {
-  background: var(--glass-bg-inset) !important;
-  border: 1px solid var(--glass-border-subtle) !important;
-  border-radius: var(--glass-radius-sm) !important;
-  box-shadow: var(--glass-inset-shadow) !important;
-}
-
-.field:focus-within,
-.rubro-filters :is(input, select):focus-visible,
-.daily-form > label :is(input:not([type=checkbox]), select):focus-visible,
-.sheet :is(input:not([type=checkbox], [type=range]), textarea, select):focus-visible,
-.chat-composer:focus-within {
-  border-color: rgba(255, 255, 255, 0.58) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 28%, transparent),
-    var(--glass-inset-shadow) !important;
-  outline: none;
-}
-
-.chat-suggestions button {
-  background: var(--glass-bg) !important;
-  border: 1px solid var(--glass-border-subtle) !important;
-  border-radius: var(--glass-radius-sm) !important;
-  box-shadow: var(--glass-shadow-pill) !important;
-}
-
-/* Sheets, overlays & toasts */
-.material-overlay {
-  background: var(--overlay) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-.sheet {
-  background: var(--glass-bg-sheet) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-radius: var(--glass-radius-lg) var(--glass-radius-lg) 0 0 !important;
-  box-shadow: var(--glass-shadow) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-body [data-sonner-toast] {
-  background: var(--glass-bg-dock) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-radius: var(--glass-radius-md) !important;
-  box-shadow: var(--glass-shadow) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  color: var(--fg) !important;
 }
 
 /* ==========================================================================
- * Light mode — iOS Liquid Glass overrides (dark mode remains untouched)
- * ========================================================================== */
-
-/* Full-screen Doraemon backdrop without darkening */
-[data-theme="light"] body::before {
-  background: url("/doraemon-light-bg.jpg") center / cover no-repeat !important;
+   5. FONDOS AMBIENTALES
+   ========================================================================== */
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  position: relative;
+  min-height: 100vh;
 }
 
-/* Remove outer wrapper from .balance-overview so top & bottom stay separate cards */
-[data-theme="light"] .balance-overview {
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Modo oscuro: degradado azul profundo -> rojo suave -> ámbar con velo sutil */
+:root body::before,
+[data-theme="dark"] body::before {
+  background:
+    linear-gradient(rgba(8, 11, 20, 0.42), rgba(8, 11, 20, 0.42)),
+    radial-gradient(circle at 15% 15%, rgba(29, 78, 216, 0.45) 0%, transparent 50%),
+    radial-gradient(circle at 85% 30%, rgba(190, 24, 93, 0.28) 0%, transparent 48%),
+    radial-gradient(circle at 50% 95%, rgba(217, 119, 6, 0.24) 0%, transparent 52%),
+    linear-gradient(160deg, #090e1c 0%, #111626 55%, #16131c 100%);
+}
+
+/* Modo claro: Doraemon sutil y ultra legible */
+[data-theme="light"] body::before {
+  background:
+    linear-gradient(180deg, rgba(242, 246, 252, 0.72), rgba(235, 242, 250, 0.80)),
+    url("/doraemon-light-bg.jpg") center / cover no-repeat !important;
+}
+
+/* ==========================================================================
+   6. CONTENEDOR BALANCE OVERVIEW (Sin caja exterior)
+   ========================================================================== */
+.balance-overview {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -473,244 +200,385 @@ body [data-sonner-toast] {
   gap: 14px;
 }
 
-/* Liquid Glass curved cards with double specular shine & real blur */
-[data-theme="light"] .card,
-[data-theme="light"] .balance-main,
-[data-theme="light"] .balance-summary,
-[data-theme="light"] .category-card,
-[data-theme="light"] .daily-tools,
-[data-theme="light"] .sheet,
-[data-theme="light"] details,
-[data-theme="light"] summary,
-[data-theme="light"] .hero-card,
-[data-theme="light"] .companion-panel,
-[data-theme="light"] .feedback-settings,
-[data-theme="light"] .spending-tools,
-[data-theme="light"] .history-page article {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.30) 0%, rgba(15, 23, 42, 0.28) 55%, rgba(255, 255, 255, 0.16) 100%) !important;
-  backdrop-filter: blur(22px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.62) !important;
-  border-radius: 30px !important;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.80), inset 0 -2px 6px rgba(15, 23, 42, 0.18), inset 1px 0 2px rgba(255, 255, 255, 0.45), 0 12px 30px rgba(15, 23, 42, 0.18) !important;
-  color: #ffffff;
+/* ==========================================================================
+   7. TARJETAS INDEPENDIENTES LIQUID GLASS (OSCURO & CLARO)
+   ========================================================================== */
+.card,
+.balance-main,
+.balance-summary,
+.category-card,
+.daily-tools,
+.spending-tools,
+.hero-card,
+.companion-panel,
+.feedback-settings,
+.history-page article,
+.sheet,
+details {
+  border-radius: 26px !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  box-sizing: border-box;
 }
 
-[data-theme="light"] .balance-main::after {
-  background: linear-gradient(
-    130deg,
-    rgba(255, 255, 255, 0.32) 0%,
-    rgba(255, 255, 255, 0.06) 38%,
-    transparent 62%
-  );
+/* Modo oscuro */
+:root :is(
+  .card,
+  .balance-main,
+  .balance-summary,
+  .category-card,
+  .daily-tools,
+  .spending-tools,
+  .hero-card,
+  .companion-panel,
+  .feedback-settings,
+  .history-page article,
+  .sheet,
+  details
+),
+[data-theme="dark"] :is(
+  .card,
+  .balance-main,
+  .balance-summary,
+  .category-card,
+  .daily-tools,
+  .spending-tools,
+  .hero-card,
+  .companion-panel,
+  .feedback-settings,
+  .history-page article,
+  .sheet,
+  details
+) {
+  background: rgba(18, 22, 34, 0.82) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 24px rgba(0, 0, 0, 0.32) !important;
+  color: #f8fafc !important;
 }
 
-/* Keep sheet anchored cleanly on bottom corners when open */
-[data-theme="light"] .sheet {
-  border-radius: 30px 30px 0 0 !important;
+/* Modo claro */
+[data-theme="light"] :is(
+  .card,
+  .balance-main,
+  .balance-summary,
+  .category-card,
+  .daily-tools,
+  .spending-tools,
+  .hero-card,
+  .companion-panel,
+  .feedback-settings,
+  .history-page article,
+  .sheet,
+  details
+) {
+  background: rgba(255, 255, 255, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 4px 20px rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
 }
 
-/* Inner balance chips stay crisp and clean inside .balance-summary / .balance-overview */
-[data-theme="light"] .balance-insights > div,
-[data-theme="light"] .rubro-amount {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.24) 0%, rgba(15, 23, 42, 0.22) 55%, rgba(255, 255, 255, 0.14) 100%) !important;
-  backdrop-filter: blur(22px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.56) !important;
-  border-radius: 22px !important;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.72), inset 0 -2px 5px rgba(15, 23, 42, 0.16), 0 8px 20px rgba(15, 23, 42, 0.14) !important;
-  color: #ffffff !important;
+/* ==========================================================================
+   8. ESPACIADO LIMPIO Y ANTI-ENCIMADO
+   ========================================================================== */
+.balance-main,
+.balance-summary,
+.category-card,
+details {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-[data-theme="light"] .balance-overview .balance-details .budget-progress {
-  background: rgba(15, 23, 42, 0.26) !important;
-  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+.category-card > *,
+.balance-main > *,
+.balance-summary > *,
+details > * {
+  min-width: 0;
 }
 
-/* Pill-shaped accordions (Abrir banco, Planificar mis gastos) & secondary buttons (Conciliar, Calendario) */
-[data-theme="light"] details:not([open]),
-[data-theme="light"] summary,
-[data-theme="light"] .material-button[data-variant="ghost"],
-[data-theme="light"] .daily-actions-main > button:last-child,
-[data-theme="light"] .chat-suggestions button,
-[data-theme="light"] .companion-restore,
-[data-theme="light"] .btn-ghost,
-[data-theme="light"] .header-controls .material-icon,
-[data-theme="light"] .sheet button[aria-label="Cerrar"] {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.30) 0%, rgba(15, 23, 42, 0.28) 55%, rgba(255, 255, 255, 0.16) 100%) !important;
-  backdrop-filter: blur(22px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.62) !important;
-  border-radius: 999px !important;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.80), inset 0 -2px 6px rgba(15, 23, 42, 0.18), inset 1px 0 2px rgba(255, 255, 255, 0.45), 0 12px 30px rgba(15, 23, 42, 0.18) !important;
-  color: #ffffff !important;
+details > summary {
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-/* Remove double border/bg on summary directly inside an open details card */
-[data-theme="light"] details > summary {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border-radius: 999px !important;
+details > summary::-webkit-details-marker {
+  display: none;
 }
 
-/* Bright glossy blue primary buttons & active navigation pill */
-[data-theme="light"] .material-button[data-variant="primary"],
-[data-theme="light"] .chat-composer .material-button[data-variant="primary"],
-[data-theme="light"] .mobile-navigation .nav-item[aria-current="page"],
-[data-theme="light"] .desktop-sidebar .nav-item[aria-current="page"] {
-  background: linear-gradient(180deg, #56ccf2 0%, #2f9fe8 55%, #1d86d8 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.72) !important;
-  border-radius: 999px !important;
-  color: #ffffff !important;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.78), inset 0 -3px 6px rgba(3, 105, 161, 0.38), 0 8px 20px rgba(14, 165, 233, 0.35) !important;
+@media (max-width: 480px) {
+  .balance-main,
+  .balance-summary,
+  .category-card,
+  details {
+    padding: 16px;
+    gap: 10px;
+  }
 }
 
-/* Floating capsule bottom navigation bar & desktop sidebar */
-[data-theme="light"] .mobile-navigation {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.30) 0%, rgba(15, 23, 42, 0.28) 55%, rgba(255, 255, 255, 0.16) 100%) !important;
-  backdrop-filter: blur(24px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.68) !important;
-  border-radius: 999px !important;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.80), inset 0 -2px 6px rgba(15, 23, 42, 0.18), inset 1px 0 2px rgba(255, 255, 255, 0.45), 0 12px 30px rgba(15, 23, 42, 0.18) !important;
-  color: #ffffff !important;
+/* ==========================================================================
+   9. CONTRASTE DE TEXTO Y SEMÁNTICA DE COLOR
+   ========================================================================== */
+/* Modo Claro: PROHIBIDO texto blanco sobre fondo claro */
+[data-theme="light"] :is(
+  h1, h2, h3, h4, h5, h6,
+  p, span, label, strong, dt, dd, li,
+  .balance-main, .balance-summary, .category-card,
+  .card, .daily-tools, .spending-tools, .hero-card,
+  .companion-panel, .feedback-settings, .history-page article,
+  .sheet, details, summary
+) {
+  color: #0f172a !important;
+  text-shadow: none !important;
 }
 
-[data-theme="light"] .desktop-sidebar {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.30) 0%, rgba(15, 23, 42, 0.28) 55%, rgba(255, 255, 255, 0.16) 100%) !important;
-  backdrop-filter: blur(24px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.68) !important;
-  border-radius: 30px !important;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.80), inset 0 -2px 6px rgba(15, 23, 42, 0.18), inset 1px 0 2px rgba(255, 255, 255, 0.45), 0 12px 30px rgba(15, 23, 42, 0.18) !important;
-  color: #ffffff !important;
+[data-theme="light"] :is(
+  small,
+  .muted,
+  .subtitle,
+  .hint,
+  .helper-text,
+  .secondary-text,
+  .label-muted,
+  .caption,
+  [data-muted]
+) {
+  color: #475569 !important;
 }
 
-/* Inputs, selects and textareas over translucent Liquid Glass */
-[data-theme="light"] .field,
-[data-theme="light"] .chat-composer,
-[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-[data-theme="light"] select,
-[data-theme="light"] textarea {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(15, 23, 42, 0.24) 55%, rgba(255, 255, 255, 0.12) 100%) !important;
-  backdrop-filter: blur(18px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
-  color: #ffffff !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.50) !important;
-  border-radius: 999px !important;
-  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+[data-theme="light"] :is(
+  .expense,
+  .negative,
+  .text-danger,
+  .amount-expense,
+  .is-expense,
+  [data-tone="danger"],
+  [data-tone="expense"]
+) {
+  color: #be123c !important;
 }
 
-[data-theme="light"] textarea {
-  border-radius: 22px !important;
+[data-theme="light"] :is(
+  .saving,
+  .savings,
+  .positive,
+  .text-success,
+  .amount-positive,
+  .is-saving,
+  [data-tone="success"],
+  [data-tone="saving"]
+) {
+  color: #047857 !important;
 }
 
-[data-theme="light"] input::placeholder,
-[data-theme="light"] textarea::placeholder {
-  color: rgba(255, 255, 255, 0.78) !important;
+[data-theme="light"] :is(
+  .cash,
+  .accent,
+  .info,
+  .text-accent,
+  .is-accent,
+  [data-tone="info"],
+  [data-tone="accent"]
+) {
+  color: #0369a1 !important;
+}
+
+/* Modo Oscuro */
+:root :is(h1, h2, h3, h4, h5, h6, strong, label),
+[data-theme="dark"] :is(h1, h2, h3, h4, h5, h6, strong, label) {
+  color: #f8fafc !important;
+}
+
+:root :is(small, .muted, .subtitle, .hint, .helper-text, .secondary-text, .caption, [data-muted]),
+[data-theme="dark"] :is(small, .muted, .subtitle, .hint, .helper-text, .secondary-text, .caption, [data-muted]) {
+  color: #cbd5e1 !important;
+}
+
+:root :is(.expense, .negative, .text-danger, .amount-expense, .is-expense, [data-tone="danger"], [data-tone="expense"]),
+[data-theme="dark"] :is(.expense, .negative, .text-danger, .amount-expense, .is-expense, [data-tone="danger"], [data-tone="expense"]) {
+  color: #fda4af !important;
+}
+
+:root :is(.saving, .savings, .positive, .text-success, .amount-positive, .is-saving, [data-tone="success"], [data-tone="saving"]),
+[data-theme="dark"] :is(.saving, .savings, .positive, .text-success, .amount-positive, .is-saving, [data-tone="success"], [data-tone="saving"]) {
+  color: #6ee7b7 !important;
+}
+
+:root :is(.cash, .accent, .info, .text-accent, .is-accent, [data-tone="info"], [data-tone="accent"]),
+[data-theme="dark"] :is(.cash, .accent, .info, .text-accent, .is-accent, [data-tone="info"], [data-tone="accent"]) {
+  color: #38bdf8 !important;
+}
+
+/* ==========================================================================
+   10. INPUTS, SELECTS Y TEXTAREAS
+   ========================================================================== */
+[data-theme="light"] :is(input, select, textarea) {
+  background: rgba(241, 245, 249, 0.94) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  border-radius: 14px !important;
+}
+
+[data-theme="light"] :is(input, textarea)::placeholder {
+  color: #64748b !important;
 }
 
 [data-theme="light"] select option {
-  background: #0f172a;
-  color: #ffffff;
+  background: #ffffff;
+  color: #0f172a;
 }
 
-/* Titles directly outside cards over the light Doraemon background */
-[data-theme="light"] .page-header,
-[data-theme="light"] .page-header h1,
-[data-theme="light"] .page-header h2,
-[data-theme="light"] .page-header p,
-[data-theme="light"] .page-header span,
-[data-theme="light"] .section-heading,
-[data-theme="light"] .section-heading h2,
-[data-theme="light"] .section-heading p,
-[data-theme="light"] .section-title,
-[data-theme="light"] main > h1,
-[data-theme="light"] main > h2,
-[data-theme="light"] .page-content > header :is(h1, h2, p, span) {
+:root :is(input, select, textarea),
+[data-theme="dark"] :is(input, select, textarea) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 14px !important;
+}
+
+:root :is(input, textarea)::placeholder,
+[data-theme="dark"] :is(input, textarea)::placeholder {
+  color: #94a3b8;
+}
+
+:root select option,
+[data-theme="dark"] select option {
+  background: #111827;
+  color: #f8fafc;
+}
+
+/* ==========================================================================
+   11. BOTONES PRIMARIOS & SECUNDARIOS / PILLS
+   ========================================================================== */
+[data-theme="light"] :is(
+  button.primary,
+  .btn-primary,
+  .button-primary,
+  button[type="submit"],
+  .mobile-navigation .active,
+  .mobile-navigation [aria-current="page"],
+  .mobile-navigation a.active,
+  .mobile-navigation button.active
+) {
+  background: linear-gradient(180deg, #1a8cff 0%, #0071e3 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 113, 227, 0.28) !important;
+}
+
+[data-theme="light"] :is(
+  button.primary,
+  .btn-primary,
+  .button-primary,
+  button[type="submit"],
+  .mobile-navigation .active,
+  .mobile-navigation [aria-current="page"]
+) :is(span, svg, strong, i) {
+  color: #ffffff !important;
+}
+
+:root :is(
+  button.primary,
+  .btn-primary,
+  .button-primary,
+  button[type="submit"],
+  .mobile-navigation .active,
+  .mobile-navigation [aria-current="page"],
+  .mobile-navigation a.active,
+  .mobile-navigation button.active
+),
+[data-theme="dark"] :is(
+  button.primary,
+  .btn-primary,
+  .button-primary,
+  button[type="submit"],
+  .mobile-navigation .active,
+  .mobile-navigation [aria-current="page"],
+  .mobile-navigation a.active,
+  .mobile-navigation button.active
+) {
+  background: linear-gradient(180deg, #2997ff 0%, #0a84ff 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(10, 132, 255, 0.32) !important;
+}
+
+/* Botones secundarios / pills */
+[data-theme="light"] :is(
+  button.secondary,
+  .btn-secondary,
+  .pill,
+  .pill-button,
+  .header-icon-btn,
+  header button:not(.primary):not(.btn-primary):not([type="submit"]),
+  .daily-tools button:not(.primary):not(.btn-primary):not([type="submit"]),
+  .spending-tools button:not(.primary):not(.btn-primary):not([type="submit"])
+) {
+  background: rgba(255, 255, 255, 0.88) !important;
   color: #0f172a !important;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
 }
 
-/* Crisp typography inside Liquid Glass containers */
-[data-theme="light"] :is(.card, .balance-overview, .balance-main, .balance-summary, .balance-insights > div, .category-card, .mobile-navigation, .desktop-sidebar, .sheet, details, summary, .hero-card, .companion-panel, .feedback-settings, .daily-tools, .spending-tools, .history-page article) {
-  --fg: #ffffff;
-  --muted: rgba(255, 255, 255, 0.92);
-  --gold: #7dd3fc;
-  --bad: #ff9ebb;
+/* Pastillas de monto */
+[data-theme="light"] .rubro-amount {
+  background: rgba(241, 245, 249, 0.95) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  border-radius: 999px !important;
+  padding: 4px 12px;
+  font-weight: 600;
 }
 
-[data-theme="light"] :is(.card, .balance-overview, .balance-main, .balance-summary, .balance-insights > div, .category-card, .mobile-navigation, .desktop-sidebar, .sheet, details, summary, .hero-card, .companion-panel, .feedback-settings, .daily-tools, .spending-tools, .history-page article) :is(h1, h2, h3, h4, strong, b, .amount, .balance-value, .rubro-title, .rubro-amount, button),
-[data-theme="light"] .material-button[data-variant="ghost"],
-[data-theme="light"] .daily-actions-main > button:last-child,
-[data-theme="light"] .chat-suggestions button,
-[data-theme="light"] .companion-restore,
-[data-theme="light"] .btn-ghost {
-  color: #ffffff !important;
-  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+:root .rubro-amount,
+[data-theme="dark"] .rubro-amount {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 999px !important;
+  padding: 4px 12px;
+  font-weight: 600;
 }
 
-[data-theme="light"] :is(.card, .balance-overview, .balance-main, .balance-summary, .balance-insights > div, .category-card, .mobile-navigation, .desktop-sidebar, .sheet, details, summary, .hero-card, .companion-panel, .feedback-settings, .daily-tools, .spending-tools, .history-page article) :is(.accent, .cash, .gold, .highlight, [data-tone="accent"], [data-tone="gold"], [data-tone="cash"]) {
-  color: #7dd3fc !important;
-  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+/* ==========================================================================
+   12. BARRA DE NAVEGACIÓN INFERIOR (.mobile-navigation)
+   ========================================================================== */
+[data-theme="light"] .mobile-navigation {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12) !important;
 }
 
-[data-theme="light"] :is(.card, .balance-overview, .balance-main, .balance-summary, .balance-insights > div, .category-card, .mobile-navigation, .desktop-sidebar, .sheet, details, summary, .hero-card, .companion-panel, .feedback-settings, .daily-tools, .spending-tools, .history-page article) :is(p, small, label, .muted, .eyebrow, .status, .subtitle, .nav-item:not([aria-current="page"]), .nav-item:not([aria-current="page"]) :is(span, svg)) {
-  color: rgba(255, 255, 255, 0.92) !important;
-  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.28);
+[data-theme="light"] .mobile-navigation :is(a, button):not(.active):not([aria-current="page"]) {
+  color: #475569 !important;
 }
 
-[data-theme="light"] .mobile-navigation .nav-item[aria-current="page"],
-[data-theme="light"] .desktop-sidebar .nav-item[aria-current="page"],
-[data-theme="light"] .mobile-navigation .nav-item[aria-current="page"] :is(span, svg),
-[data-theme="light"] .desktop-sidebar .nav-item[aria-current="page"] :is(span, svg) {
-  color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(3, 105, 161, 0.35);
+[data-theme="light"] .mobile-navigation :is(a, button):not(.active):not([aria-current="page"]) svg {
+  color: #475569 !important;
 }
 
-[data-theme="light"] :is(.card, .balance-overview, .balance-main, .balance-summary, .balance-insights > div, .category-card, .sheet, details) :is(.negative, .expense, .bad, [data-tone="bad"], [data-status="negative"]) {
-  color: #ff9ebb !important;
-  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+:root .mobile-navigation,
+[data-theme="dark"] .mobile-navigation {
+  background: rgba(18, 22, 34, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42) !important;
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card,
-  .category-card,
-  .hero-card,
-  .balance-overview,
-  .desktop-sidebar,
-  .mobile-navigation,
-  .sheet,
-  body [data-sonner-toast] {
-    background: var(--glass-bg-solid) !important;
-  }
-}
-
-@media (max-width: 767px) {
-  .mobile-navigation {
-    margin: 6px 10px max(10px, env(safe-area-inset-bottom));
-    padding: 6px;
-  }
-  .sheet {
-    border-bottom: none !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page-content,
-  .desktop-sidebar .nav-item[aria-current="page"],
-  .mobile-navigation .nav-item[aria-current="page"] {
-    animation: none !important;
-  }
-  .card,
-  .category-card,
-  .hero-card,
-  .material-button,
-  .nav-item,
-  .nav-item > svg {
-    transition: none !important;
-  }
+:root .mobile-navigation :is(a, button):not(.active):not([aria-current="page"]),
+[data-theme="dark"] .mobile-navigation :is(a, button):not(.active):not([aria-current="page"]) {
+  color: #cbd5e1 !important;
 }
