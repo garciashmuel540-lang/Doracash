@@ -1,162 +1,96 @@
-/* Doracash — iOS 26 Liquid Glass Pro (Legible & Minimalist)
- * Prioridad: 70% usabilidad/legibilidad, 30% estética
- * Sin transition: all, animaciones ligeras y backdrop-filter seguro
+/* Doracash — Noir Monocromo Urbano & Doraemon Editorial
+ * Diseño personalizado de lujo minimalista de alto contraste
+ * Optimizado para lectura instantánea en móvil y rendimiento en Android Chrome
  */
 
 /* ==========================================================================
-   1. VARIABLES BASE & MODO OSCURO (Apple Wallet Refinado)
+   1. VARIABLES BASE & MODO OSCURO (Negro Obsidiana / Plata / Carmesí sutil)
    ========================================================================== */
 :root,
 [data-theme="dark"] {
-  --font-sf: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-noir: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --ease-noir: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --bg: #080b14;
-  --fg: #f8fafc;
-  --muted: #cbd5e1;
-  --danger: #fda4af;
-  --success: #6ee7b7;
-  --accent: #38bdf8;
+  --bg: #070709;
+  --fg: #f5f5f7;
+  --muted: #a1a1aa;
+  --danger: #ff5c7a;
+  --success: #34d399;
+  --accent: #e4e4e7;
 
-  --glass-bg: rgba(18, 22, 34, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 24px rgba(0, 0, 0, 0.32);
+  --card-bg: rgba(17, 17, 21, 0.90);
+  --card-border: rgba(255, 255, 255, 0.12);
+  --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --card-blur: 12px;
 
-  --input-bg: rgba(255, 255, 255, 0.08);
-  --input-border: rgba(255, 255, 255, 0.14);
-  --input-placeholder: #94a3b8;
+  --btn-primary-bg: #f5f5f7;
+  --btn-primary-fg: #070709;
+  --btn-primary-border: #ffffff;
 
-  --primary-bg: linear-gradient(180deg, #2997ff 0%, #0a84ff 100%);
-  --primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(10, 132, 255, 0.32);
+  --btn-secondary-bg: rgba(28, 28, 34, 0.92);
+  --btn-secondary-fg: #f5f5f7;
+  --btn-secondary-border: rgba(255, 255, 255, 0.14);
 
-  --nav-bg: rgba(18, 22, 34, 0.88);
+  --input-bg: rgba(28, 28, 34, 0.95);
+  --input-fg: #f5f5f7;
+  --input-border: rgba(255, 255, 255, 0.15);
+  --input-placeholder: #71717a;
+  --option-bg: #111115;
+
+  --nav-bg: rgba(14, 14, 18, 0.92);
   --nav-border: rgba(255, 255, 255, 0.14);
+  --nav-inactive: #a1a1aa;
+  --nav-active-bg: #f5f5f7;
+  --nav-active-fg: #070709;
 }
 
 /* ==========================================================================
-   2. VARIABLES MODO CLARO (Doraemon Ultra Legible)
+   2. VARIABLES MODO CLARO (Editorial Negro sobre Blanco + Doraemon sutil)
    ========================================================================== */
 [data-theme="light"] {
-  --bg: #ebf2fa;
-  --fg: #0f172a;
-  --muted: #475569;
+  --bg: #fafafc;
+  --fg: #0a0a0c;
+  --muted: #52525b;
   --danger: #be123c;
   --success: #047857;
-  --accent: #0369a1;
+  --accent: #0a0a0c;
 
-  --glass-bg: rgba(255, 255, 255, 0.84);
-  --glass-border: rgba(255, 255, 255, 0.92);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 4px 20px rgba(15, 23, 42, 0.06);
+  --card-bg: rgba(255, 255, 255, 0.88);
+  --card-border: rgba(10, 10, 12, 0.10);
+  --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+  --card-blur: 16px;
 
-  --input-bg: rgba(241, 245, 249, 0.94);
-  --input-border: rgba(15, 23, 42, 0.14);
-  --input-placeholder: #64748b;
+  --btn-primary-bg: #0a0a0c;
+  --btn-primary-fg: #ffffff;
+  --btn-primary-border: #0a0a0c;
 
-  --primary-bg: linear-gradient(180deg, #1a8cff 0%, #0071e3 100%);
-  --primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 113, 227, 0.28);
+  --btn-secondary-bg: #f4f4f5;
+  --btn-secondary-fg: #0a0a0c;
+  --btn-secondary-border: rgba(10, 10, 12, 0.12);
 
-  --nav-bg: rgba(255, 255, 255, 0.88);
-  --nav-border: rgba(15, 23, 42, 0.08);
+  --input-bg: #f4f4f5;
+  --input-fg: #0a0a0c;
+  --input-border: rgba(10, 10, 12, 0.14);
+  --input-placeholder: #71717a;
+  --option-bg: #ffffff;
+
+  --nav-bg: rgba(255, 255, 255, 0.92);
+  --nav-border: rgba(10, 10, 12, 0.10);
+  --nav-inactive: #52525b;
+  --nav-active-bg: #0a0a0c;
+  --nav-active-fg: #ffffff;
 }
 
 /* ==========================================================================
-   3. TIPOGRAFÍA GLOBAL SF PRO & ALINEACIÓN NUMÉRICA
+   3. BASE, FONDOS & TIPOGRAFÍA
    ========================================================================== */
 html,
-body,
-button,
-input,
-select,
-textarea {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+body {
+  font-family: var(--font-noir) !important;
+  color: var(--fg) !important;
+  background-color: var(--bg) !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-h1, h2, h3, h4,
-.balance-main h1,
-.balance-main h2,
-.category-card h3 {
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-p, small, .subtitle, .hint, .muted {
-  font-size: max(0.875rem, 1em);
-  line-height: 1.45;
-}
-
-.rubro-amount,
-.amount,
-.price,
-.balance-value,
-.balance-main strong,
-.balance-summary strong,
-.stat-value,
-[data-amount],
-input[type="number"] {
-  font-variant-numeric: tabular-nums;
-}
-
-/* ==========================================================================
-   4. ANIMACIÓN Y FLUIDEZ (.page-content + transiciones específicas)
-   ========================================================================== */
-@keyframes pageEnterLiquid {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.page-content {
-  animation: pageEnterLiquid 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transform: none;
-}
-
-button,
-a,
-input,
-select,
-textarea,
-.card,
-.rubro-amount,
-.mobile-navigation a,
-.mobile-navigation button {
-  transition-property: background-color, border-color, transform, opacity;
-  transition-duration: 160ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page-content {
-    animation: none;
-    transform: none;
-  }
-  button,
-  a,
-  input,
-  select,
-  textarea,
-  .card,
-  .rubro-amount,
-  .mobile-navigation a,
-  .mobile-navigation button {
-    transition-duration: 0ms;
-  }
-}
-
-/* ==========================================================================
-   5. FONDOS AMBIENTALES
-   ========================================================================== */
-body {
-  background-color: var(--bg);
-  color: var(--fg);
-  position: relative;
-  min-height: 100vh;
 }
 
 body::before {
@@ -165,43 +99,68 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-}
-
-/* Modo oscuro: degradado azul profundo -> rojo suave -> ámbar con velo sutil */
-:root body::before,
-[data-theme="dark"] body::before {
   background:
-    linear-gradient(rgba(8, 11, 20, 0.42), rgba(8, 11, 20, 0.42)),
-    radial-gradient(circle at 15% 15%, rgba(29, 78, 216, 0.45) 0%, transparent 50%),
-    radial-gradient(circle at 85% 30%, rgba(190, 24, 93, 0.28) 0%, transparent 48%),
-    radial-gradient(circle at 50% 95%, rgba(217, 119, 6, 0.24) 0%, transparent 52%),
-    linear-gradient(160deg, #090e1c 0%, #111626 55%, #16131c 100%);
+    radial-gradient(circle at 85% 90%, rgba(190, 18, 60, 0.14), transparent 55%),
+    radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.05), transparent 45%),
+    #070709 !important;
 }
 
-/* Modo claro: Doraemon sutil y ultra legible */
 [data-theme="light"] body::before {
   background:
-    linear-gradient(180deg, rgba(242, 246, 252, 0.72), rgba(235, 242, 250, 0.80)),
+    linear-gradient(180deg, rgba(250, 250, 252, 0.68), rgba(244, 244, 247, 0.78)),
     url("/doraemon-light-bg.jpg") center / cover no-repeat !important;
 }
 
-/* ==========================================================================
-   6. CONTENEDOR BALANCE OVERVIEW (Sin caja exterior)
-   ========================================================================== */
-.balance-overview {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  padding: 0 !important;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+h1,
+h2,
+h3,
+h4,
+.title,
+.balance-value,
+.hero-title {
+  font-family: var(--font-noir) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--fg) !important;
+}
+
+.eyebrow,
+.micro-label,
+.section-label,
+.balance-label,
+.summary-label,
+label {
+  letter-spacing: 0.08em;
+}
+
+.eyebrow,
+.micro-label,
+.section-label,
+.balance-label,
+.summary-label {
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--muted) !important;
+}
+
+/* Cifras tabulares para alineación instantánea */
+.rubro-amount,
+.amount,
+.price,
+.money,
+.stat-value,
+.balance-value,
+.balance-main strong,
+.balance-summary strong,
+.category-card strong,
+.history-page article strong,
+[data-numeric],
+.tabular-nums {
+  font-variant-numeric: tabular-nums !important;
 }
 
 /* ==========================================================================
-   7. TARJETAS INDEPENDIENTES LIQUID GLASS (OSCURO & CLARO)
+   4. TARJETAS INDEPENDIENTES & LAYOUT DE RESUMEN
    ========================================================================== */
 .card,
 .balance-main,
@@ -215,370 +174,282 @@ body::before {
 .history-page article,
 .sheet,
 details {
-  border-radius: 26px !important;
-  backdrop-filter: blur(20px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
-  box-sizing: border-box;
+  background: var(--card-bg) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--card-shadow) !important;
+  backdrop-filter: blur(var(--card-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--card-blur)) !important;
+  color: var(--fg) !important;
+  transition: transform 150ms var(--ease-noir), opacity 150ms var(--ease-noir), border-color 150ms var(--ease-noir);
+  transform: none;
 }
 
-/* Modo oscuro */
-:root :is(
-  .card,
-  .balance-main,
-  .balance-summary,
-  .category-card,
-  .daily-tools,
-  .spending-tools,
-  .hero-card,
-  .companion-panel,
-  .feedback-settings,
-  .history-page article,
-  .sheet,
-  details
-),
-[data-theme="dark"] :is(
-  .card,
-  .balance-main,
-  .balance-summary,
-  .category-card,
-  .daily-tools,
-  .spending-tools,
-  .hero-card,
-  .companion-panel,
-  .feedback-settings,
-  .history-page article,
-  .sheet,
-  details
-) {
-  background: rgba(18, 22, 34, 0.82) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 24px rgba(0, 0, 0, 0.32) !important;
-  color: #f8fafc !important;
-}
-
-/* Modo claro */
-[data-theme="light"] :is(
-  .card,
-  .balance-main,
-  .balance-summary,
-  .category-card,
-  .daily-tools,
-  .spending-tools,
-  .hero-card,
-  .companion-panel,
-  .feedback-settings,
-  .history-page article,
-  .sheet,
-  details
-) {
-  background: rgba(255, 255, 255, 0.84) !important;
-  border: 1px solid rgba(255, 255, 255, 0.92) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 4px 20px rgba(15, 23, 42, 0.06) !important;
-  color: #0f172a !important;
-}
-
-/* ==========================================================================
-   8. ESPACIADO LIMPIO Y ANTI-ENCIMADO
-   ========================================================================== */
-.balance-main,
-.balance-summary,
-.category-card,
-details {
-  padding: 18px 20px;
+.balance-overview {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.category-card > *,
-.balance-main > *,
-.balance-summary > *,
-details > * {
-  min-width: 0;
+/* ==========================================================================
+   5. CONTRASTE SEMÁNTICO (OSCURO & CLARO)
+   ========================================================================== */
+p,
+span,
+small,
+.muted,
+.subtitle,
+.secondary,
+.meta,
+.caption,
+.helper-text,
+.card-subtitle {
+  color: var(--muted);
 }
 
-details > summary {
-  cursor: pointer;
-  list-style: none;
+.negative,
+.expense,
+.danger,
+.text-danger,
+.is-negative,
+.debit,
+[data-type="expense"],
+.amount-negative {
+  color: var(--danger) !important;
+}
+
+.positive,
+.saving,
+.savings,
+.income,
+.success,
+.text-success,
+.is-positive,
+.credit,
+.free-balance,
+[data-type="income"],
+[data-type="saving"],
+.amount-positive {
+  color: var(--success) !important;
+}
+
+.cash,
+.neutral,
+.accent,
+.text-accent {
+  color: var(--accent) !important;
+}
+
+/* Asegurar legibilidad extrema en modo claro (cero texto blanco suelto) */
+[data-theme="light"] .card h1,
+[data-theme="light"] .card h2,
+[data-theme="light"] .card h3,
+[data-theme="light"] .card strong,
+[data-theme="light"] .balance-main,
+[data-theme="light"] .balance-summary,
+[data-theme="light"] .category-card strong,
+[data-theme="light"] .sheet h1,
+[data-theme="light"] .sheet h2,
+[data-theme="light"] .sheet h3,
+[data-theme="light"] .sheet strong,
+[data-theme="light"] .history-page article strong {
+  color: #0a0a0c !important;
+}
+
+[data-theme="dark"] .card h1,
+[data-theme="dark"] .card h2,
+[data-theme="dark"] .card h3,
+[data-theme="dark"] .card strong,
+[data-theme="dark"] .balance-main,
+[data-theme="dark"] .balance-summary,
+[data-theme="dark"] .category-card strong,
+[data-theme="dark"] .sheet h1,
+[data-theme="dark"] .sheet h2,
+[data-theme="dark"] .sheet h3,
+[data-theme="dark"] .sheet strong,
+[data-theme="dark"] .history-page article strong {
+  color: #f5f5f7 !important;
+}
+
+/* ==========================================================================
+   6. BOTONES PRIMARIOS & SECUNDARIOS / PILLS
+   ========================================================================== */
+button,
+.btn,
+a.btn {
+  font-family: var(--font-noir) !important;
+  transition: transform 150ms var(--ease-noir), opacity 150ms var(--ease-noir), background-color 150ms var(--ease-noir), border-color 150ms var(--ease-noir);
+  transform: none;
+}
+
+button:active,
+.btn:active,
+a.btn:active {
+  transform: scale(0.98);
+}
+
+button.primary,
+.btn-primary,
+.primary-btn,
+.cta-button,
+button[type="submit"],
+.button-primary {
+  background: var(--btn-primary-bg) !important;
+  color: var(--btn-primary-fg) !important;
+  border: 1px solid var(--btn-primary-border) !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+button.primary *,
+.btn-primary *,
+.primary-btn *,
+.cta-button *,
+button[type="submit"] *,
+.button-primary * {
+  color: var(--btn-primary-fg) !important;
+  stroke: var(--btn-primary-fg);
+}
+
+button.secondary,
+.btn-secondary,
+.secondary-btn,
+.pill,
+.tool-btn,
+.quick-action,
+.rubro-amount,
+.daily-tools button,
+.spending-tools button,
+.category-card button {
+  background: var(--btn-secondary-bg) !important;
+  color: var(--btn-secondary-fg) !important;
+  border: 1px solid var(--btn-secondary-border) !important;
+  border-radius: 999px !important;
   font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
-details > summary::-webkit-details-marker {
-  display: none;
+button.secondary *,
+.btn-secondary *,
+.pill *,
+.rubro-amount * {
+  color: var(--btn-secondary-fg) !important;
 }
 
-@media (max-width: 480px) {
-  .balance-main,
-  .balance-summary,
-  .category-card,
-  details {
-    padding: 16px;
-    gap: 10px;
+/* ==========================================================================
+   7. INPUTS, SELECTS & TEXTAREAS
+   ========================================================================== */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  font-family: var(--font-noir) !important;
+  background: var(--input-bg) !important;
+  color: var(--input-fg) !important;
+  border: 1px solid var(--input-border) !important;
+  border-radius: 14px !important;
+  transition: border-color 150ms var(--ease-noir), box-shadow 150ms var(--ease-noir);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--input-placeholder) !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: var(--fg) !important;
+}
+
+select option {
+  background-color: var(--option-bg) !important;
+  color: var(--input-fg) !important;
+}
+
+/* ==========================================================================
+   8. BARRA DE NAVEGACIÓN INFERIOR (.mobile-navigation)
+   ========================================================================== */
+.mobile-navigation {
+  background: var(--nav-bg) !important;
+  border: 1px solid var(--nav-border) !important;
+  border-radius: 999px !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28) !important;
+}
+
+[data-theme="light"] .mobile-navigation {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10) !important;
+}
+
+.mobile-navigation a,
+.mobile-navigation button {
+  color: var(--nav-inactive) !important;
+  border-radius: 999px !important;
+  transition: background-color 150ms var(--ease-noir), color 150ms var(--ease-noir), transform 150ms var(--ease-noir);
+  transform: none;
+}
+
+.mobile-navigation a svg,
+.mobile-navigation button svg {
+  color: var(--nav-inactive) !important;
+  stroke: var(--nav-inactive) !important;
+}
+
+.mobile-navigation a.active,
+.mobile-navigation a[aria-current="page"],
+.mobile-navigation button.active,
+.mobile-navigation button[aria-selected="true"],
+.mobile-navigation .active {
+  background: var(--nav-active-bg) !important;
+  color: var(--nav-active-fg) !important;
+  font-weight: 700 !important;
+  border: 1px solid var(--btn-primary-border) !important;
+}
+
+.mobile-navigation a.active *,
+.mobile-navigation a[aria-current="page"] *,
+.mobile-navigation button.active *,
+.mobile-navigation button[aria-selected="true"] *,
+.mobile-navigation .active * {
+  color: var(--nav-active-fg) !important;
+  stroke: var(--nav-active-fg) !important;
+}
+
+/* ==========================================================================
+   9. DETALLES & ACORDEONES / ANIMACIÓN LIGERA
+   ========================================================================== */
+@keyframes noir-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-/* ==========================================================================
-   9. CONTRASTE DE TEXTO Y SEMÁNTICA DE COLOR
-   ========================================================================== */
-/* Modo Claro: PROHIBIDO texto blanco sobre fondo claro */
-[data-theme="light"] :is(
-  h1, h2, h3, h4, h5, h6,
-  p, span, label, strong, dt, dd, li,
-  .balance-main, .balance-summary, .category-card,
-  .card, .daily-tools, .spending-tools, .hero-card,
-  .companion-panel, .feedback-settings, .history-page article,
-  .sheet, details, summary
-) {
-  color: #0f172a !important;
-  text-shadow: none !important;
+.card,
+.sheet,
+.hero-card,
+.balance-main,
+.balance-summary {
+  animation: noir-fade-in 150ms var(--ease-noir) both;
 }
 
-[data-theme="light"] :is(
-  small,
-  .muted,
-  .subtitle,
-  .hint,
-  .helper-text,
-  .secondary-text,
-  .label-muted,
-  .caption,
-  [data-muted]
-) {
-  color: #475569 !important;
-}
-
-[data-theme="light"] :is(
-  .expense,
-  .negative,
-  .text-danger,
-  .amount-expense,
-  .is-expense,
-  [data-tone="danger"],
-  [data-tone="expense"]
-) {
-  color: #be123c !important;
-}
-
-[data-theme="light"] :is(
-  .saving,
-  .savings,
-  .positive,
-  .text-success,
-  .amount-positive,
-  .is-saving,
-  [data-tone="success"],
-  [data-tone="saving"]
-) {
-  color: #047857 !important;
-}
-
-[data-theme="light"] :is(
-  .cash,
-  .accent,
-  .info,
-  .text-accent,
-  .is-accent,
-  [data-tone="info"],
-  [data-tone="accent"]
-) {
-  color: #0369a1 !important;
-}
-
-/* Modo Oscuro */
-:root :is(h1, h2, h3, h4, h5, h6, strong, label),
-[data-theme="dark"] :is(h1, h2, h3, h4, h5, h6, strong, label) {
-  color: #f8fafc !important;
-}
-
-:root :is(small, .muted, .subtitle, .hint, .helper-text, .secondary-text, .caption, [data-muted]),
-[data-theme="dark"] :is(small, .muted, .subtitle, .hint, .helper-text, .secondary-text, .caption, [data-muted]) {
-  color: #cbd5e1 !important;
-}
-
-:root :is(.expense, .negative, .text-danger, .amount-expense, .is-expense, [data-tone="danger"], [data-tone="expense"]),
-[data-theme="dark"] :is(.expense, .negative, .text-danger, .amount-expense, .is-expense, [data-tone="danger"], [data-tone="expense"]) {
-  color: #fda4af !important;
-}
-
-:root :is(.saving, .savings, .positive, .text-success, .amount-positive, .is-saving, [data-tone="success"], [data-tone="saving"]),
-[data-theme="dark"] :is(.saving, .savings, .positive, .text-success, .amount-positive, .is-saving, [data-tone="success"], [data-tone="saving"]) {
-  color: #6ee7b7 !important;
-}
-
-:root :is(.cash, .accent, .info, .text-accent, .is-accent, [data-tone="info"], [data-tone="accent"]),
-[data-theme="dark"] :is(.cash, .accent, .info, .text-accent, .is-accent, [data-tone="info"], [data-tone="accent"]) {
-  color: #38bdf8 !important;
-}
-
-/* ==========================================================================
-   10. INPUTS, SELECTS Y TEXTAREAS
-   ========================================================================== */
-[data-theme="light"] :is(input, select, textarea) {
-  background: rgba(241, 245, 249, 0.94) !important;
-  color: #0f172a !important;
-  border: 1px solid rgba(15, 23, 42, 0.14) !important;
-  border-radius: 14px !important;
-}
-
-[data-theme="light"] :is(input, textarea)::placeholder {
-  color: #64748b !important;
-}
-
-[data-theme="light"] select option {
-  background: #ffffff;
-  color: #0f172a;
-}
-
-:root :is(input, select, textarea),
-[data-theme="dark"] :is(input, select, textarea) {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #f8fafc !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: 14px !important;
-}
-
-:root :is(input, textarea)::placeholder,
-[data-theme="dark"] :is(input, textarea)::placeholder {
-  color: #94a3b8;
-}
-
-:root select option,
-[data-theme="dark"] select option {
-  background: #111827;
-  color: #f8fafc;
-}
-
-/* ==========================================================================
-   11. BOTONES PRIMARIOS & SECUNDARIOS / PILLS
-   ========================================================================== */
-[data-theme="light"] :is(
-  button.primary,
-  .btn-primary,
-  .button-primary,
-  button[type="submit"],
-  .mobile-navigation .active,
-  .mobile-navigation [aria-current="page"],
-  .mobile-navigation a.active,
-  .mobile-navigation button.active
-) {
-  background: linear-gradient(180deg, #1a8cff 0%, #0071e3 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.35) !important;
-  border-radius: 999px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 113, 227, 0.28) !important;
-}
-
-[data-theme="light"] :is(
-  button.primary,
-  .btn-primary,
-  .button-primary,
-  button[type="submit"],
-  .mobile-navigation .active,
-  .mobile-navigation [aria-current="page"]
-) :is(span, svg, strong, i) {
-  color: #ffffff !important;
-}
-
-:root :is(
-  button.primary,
-  .btn-primary,
-  .button-primary,
-  button[type="submit"],
-  .mobile-navigation .active,
-  .mobile-navigation [aria-current="page"],
-  .mobile-navigation a.active,
-  .mobile-navigation button.active
-),
-[data-theme="dark"] :is(
-  button.primary,
-  .btn-primary,
-  .button-primary,
-  button[type="submit"],
-  .mobile-navigation .active,
-  .mobile-navigation [aria-current="page"],
-  .mobile-navigation a.active,
-  .mobile-navigation button.active
-) {
-  background: linear-gradient(180deg, #2997ff 0%, #0a84ff 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-  border-radius: 999px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(10, 132, 255, 0.32) !important;
-}
-
-/* Botones secundarios / pills */
-[data-theme="light"] :is(
-  button.secondary,
-  .btn-secondary,
-  .pill,
-  .pill-button,
-  .header-icon-btn,
-  header button:not(.primary):not(.btn-primary):not([type="submit"]),
-  .daily-tools button:not(.primary):not(.btn-primary):not([type="submit"]),
-  .spending-tools button:not(.primary):not(.btn-primary):not([type="submit"])
-) {
-  background: rgba(255, 255, 255, 0.88) !important;
-  color: #0f172a !important;
-  border: 1px solid rgba(15, 23, 42, 0.10) !important;
-  border-radius: 999px !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
-}
-
-/* Pastillas de monto */
-[data-theme="light"] .rubro-amount {
-  background: rgba(241, 245, 249, 0.95) !important;
-  color: #0f172a !important;
-  border: 1px solid rgba(15, 23, 42, 0.10) !important;
-  border-radius: 999px !important;
-  padding: 4px 12px;
-  font-weight: 600;
-}
-
-:root .rubro-amount,
-[data-theme="dark"] .rubro-amount {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #f8fafc !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: 999px !important;
-  padding: 4px 12px;
-  font-weight: 600;
-}
-
-/* ==========================================================================
-   12. BARRA DE NAVEGACIÓN INFERIOR (.mobile-navigation)
-   ========================================================================== */
-[data-theme="light"] .mobile-navigation {
-  background: rgba(255, 255, 255, 0.88) !important;
-  backdrop-filter: blur(24px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
-  border: 1px solid rgba(15, 23, 42, 0.08) !important;
-  border-radius: 999px !important;
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12) !important;
-}
-
-[data-theme="light"] .mobile-navigation :is(a, button):not(.active):not([aria-current="page"]) {
-  color: #475569 !important;
-}
-
-[data-theme="light"] .mobile-navigation :is(a, button):not(.active):not([aria-current="page"]) svg {
-  color: #475569 !important;
-}
-
-:root .mobile-navigation,
-[data-theme="dark"] .mobile-navigation {
-  background: rgba(18, 22, 34, 0.88) !important;
-  backdrop-filter: blur(24px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: 999px !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42) !important;
-}
-
-:root .mobile-navigation :is(a, button):not(.active):not([aria-current="page"]),
-[data-theme="dark"] .mobile-navigation :is(a, button):not(.active):not([aria-current="page"]) {
-  color: #cbd5e1 !important;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
