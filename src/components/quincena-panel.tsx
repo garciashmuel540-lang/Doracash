@@ -35,7 +35,7 @@ import {
   savingsRate,
 } from "@/lib/finance";
 import { useFinance } from "@/lib/store";
-const PROPOSED_SALARY = 6000;
+const PROPOSED_SALARY = 5000;
 
 function ClayWallet() {
   return (
@@ -204,7 +204,7 @@ export function QuincenaPanel() {
             </div>
             <ClayWallet />
           </div>
-          <div className="budget-progress mt-3" role="progressbar" aria-label="Progreso sobre salario general propuesto de C$6,000" aria-valuemin={0} aria-valuemax={100} aria-valuenow={proposedPercent}><span className={proposedExceeded ? "is-over-proposed" : undefined} style={{ width: `${proposedPercent}%` }} /></div>{proposedExceeded ? <p className="mt-2 text-xs font-medium text-bad">Excedido por {formatMoney(subtractMoney(totalDevengar, PROPOSED_SALARY))} de C$6,000</p> : received && realSalarySurplus > 0 ? <p className="mt-2 text-xs font-medium text-good">Te sobran {formatMoney(realSalarySurplus)} · Ahorralo</p> : !received ? <p className="mt-2 text-xs text-muted">{formatMoney(proposedRemaining)} libres de C$6,000</p> : null}
+          <div className="budget-progress mt-3" role="progressbar" aria-label="Progreso sobre salario general propuesto de C$5,000" aria-valuemin={0} aria-valuemax={100} aria-valuenow={proposedPercent}><span className={proposedExceeded ? "is-over-proposed" : undefined} style={{ width: `${proposedPercent}%` }} /></div>{proposedExceeded ? <p className="mt-2 text-xs font-medium text-bad">Excedido por {formatMoney(subtractMoney(totalDevengar, PROPOSED_SALARY))} de C$5,000</p> : received && realSalarySurplus > 0 ? <p className="mt-2 text-xs font-medium text-good">Te sobran {formatMoney(realSalarySurplus)} · Ahorralo</p> : !received ? <p className="mt-2 text-xs text-muted">{formatMoney(proposedRemaining)} libres de C$5,000</p> : null}
           {adjustment < 0 && <p className="count-note">Faltante ya descontado · <strong>{formatMoney(-adjustment)}</strong></p>}
           {canSave > 0 && <Button aria-haspopup="dialog" className="mt-6" onClick={() => { setSavingsAmount(canSave); setAddToSavingsOpen(true); }}>
             <PiggyBank className="size-4" /> Agregar a ahorros <ArrowUpRight className="size-4" />
