@@ -177,6 +177,18 @@ export function QuincenaPanel() {
   const deferred = deferredPaymentsTotal(period);
   const surplus = periodSurplus(period);
   const { cash, account } = pendingMoneyLocations(period);
+  const isCategorySaving = (c: Period["categories"][number]) =>
+    c.items.length === 0
+      ? c.role === "life"
+      : c.items.every((item) => (item.roleOverride ?? c.role) === "life");
+  const cashPendingCategories = period.categories.filter(
+    (c) => (c.moneyLocation ?? "account") === "cash" && !isDeferred(c, period.status) && categoryPendingAmount(c) > 0,
+  );
+  const accountPendingCategories = period.categories.filter(
+    (c) => (c.moneyLocation ?? "account") === "account" && !isDeferred(c, period.status) && categoryPendingAmount(c) > 0,
+  );
+  const cashMoneyKind = cash > 0 && cashPendingCategories.every(isCategorySaving) ? "saving" : "expense";
+  const accountMoneyKind = account > 0 && accountPendingCategories.every(isCategorySaving) ? "saving" : "expense";
   const rate = savingsRate(period);
   const hasFunds = periodFunds(period) > 0;
   const balanceLabel = formatMoney(hasFunds ? Math.abs(surplus) : expenses);
@@ -216,11 +228,11 @@ export function QuincenaPanel() {
           <div className="balance-stats mt-5 flex items-start justify-between gap-4 text-sm">
           <div>
             <p className="text-muted">Gastos</p>
-            <p className="font-display text-xl tabular-nums"><MoneyAmount value={expenses} outflow /></p>
+            <p className="font-display text-xl tabular-nums" data-money-kind="expense"><MoneyAmount value={expenses} outflow /></p>
           </div>
           <div className="text-right">
             <p className="text-muted">Ahorros y reservas</p>
-            <p className="font-display text-xl tabular-nums">{formatMoney(reserved)}</p>
+            <p className="font-display text-xl tabular-nums" data-money-kind="saving">{formatMoney(reserved)}</p>
           </div>
         </div>
           
@@ -295,13 +307,13 @@ export function QuincenaPanel() {
       >
         <div className="min-w-0 px-4">
           <dt className="text-sm text-muted">Por pagar esta quincena en efectivo</dt>
-          <dd className="mt-1 break-words font-display text-xl tabular-nums text-gold">
+          <dd className="mt-1 break-words font-display text-xl tabular-nums" data-money-kind={cashMoneyKind}>
             {formatMoney(cash)}
           </dd>
         </div>
         <div className="min-w-0 px-4">
           <dt className="text-sm text-muted">Por pagar esta quincena desde cuenta</dt>
-          <dd className="mt-1 break-words font-display text-xl tabular-nums">
+          <dd className="mt-1 break-words font-display text-xl tabular-nums" data-money-kind={accountMoneyKind}>
             {formatMoney(account)}
           </dd>
         </div>
@@ -332,7 +344,7 @@ export function QuincenaPanel() {
           const dueDate = category.carriedDueDate ?? categoryDueDate(period.start, category.dueDay);
 
           return (
-            <div key={category.id} className="category-card card overflow-hidden">
+            <div key={category.id} className="category-card card overflow-hidden" data-money-kind={hasOutflow ? "expense" : "saving"}>
               <div className="rubro-bar">
                 <h3><button type="button" id={"rubro-" + category.id} aria-expanded={open} aria-controls={open ? `category-${category.id}` : undefined}
                   onClick={() => setOpenIds(prev => ({ ...prev, [category.id]: !open }))}>
