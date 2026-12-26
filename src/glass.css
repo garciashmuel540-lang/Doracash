@@ -453,3 +453,129 @@ select option {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   10. TARJETA DE PAGO Y RESUMEN (.balance-details) & BOTÓN COMPAÑEROS
+   ========================================================================== */
+.balance-overview {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+.balance-details {
+  background: rgba(17, 17, 21, 0.90) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 22px !important;
+  padding: 18px 20px !important;
+  box-shadow: var(--card-shadow) !important;
+  backdrop-filter: blur(var(--card-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--card-blur)) !important;
+  color: var(--fg) !important;
+  animation: noir-fade-in 150ms var(--ease-noir) both;
+}
+
+[data-theme="light"] .balance-details {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(10, 10, 12, 0.10) !important;
+}
+
+.paycheck-summary {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.paycheck-copy {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+.paycheck-summary .balance-income-label {
+  margin: 0 !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  color: var(--muted) !important;
+}
+
+.paycheck-summary button {
+  margin-top: 0 !important;
+  white-space: nowrap !important;
+  flex: 0 0 auto !important;
+  background: #f5f5f7 !important;
+  color: #070709 !important;
+  border: 1px solid #f5f5f7 !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+.paycheck-summary button * {
+  color: #070709 !important;
+  stroke: #070709 !important;
+}
+
+[data-theme="light"] .paycheck-summary button {
+  background: #0a0a0c !important;
+  color: #ffffff !important;
+  border: 1px solid #0a0a0c !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+}
+
+[data-theme="light"] .paycheck-summary button * {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+.balance-stats {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px 16px !important;
+  margin-top: 14px !important;
+  padding-top: 14px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="light"] .balance-stats {
+  border-top-color: rgba(10, 10, 12, 0.08) !important;
+}
+
+.balance-stats > div:last-child {
+  text-align: right !important;
+}
+
+.balance-stats p {
+  margin: 0 !important;
+}
+
+.header-controls,
+.companion-restore {
+  background: var(--card-bg) !important;
+  border: 1px solid var(--card-border) !important;
+  color: var(--fg) !important;
+  border-radius: 999px !important;
+  box-shadow: var(--card-shadow) !important;
+  backdrop-filter: blur(var(--card-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--card-blur)) !important;
+}
+
+.companion-restore {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-weight: 600 !important;
+}
+
+.header-controls button,
+.header-controls svg,
+.companion-restore svg {
+  color: var(--fg) !important;
+  stroke: var(--fg) !important;
+}
+
