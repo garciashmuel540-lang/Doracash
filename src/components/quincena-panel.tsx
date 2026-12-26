@@ -35,6 +35,7 @@ import {
   savingsRate,
 } from "@/lib/finance";
 import { useFinance } from "@/lib/store";
+const PROPOSED_SALARY = 6000;
 
 function ClayWallet() {
   return (
@@ -181,7 +182,12 @@ export function QuincenaPanel() {
   const balanceLabel = formatMoney(hasFunds ? Math.abs(surplus) : expenses);
   const received = period.income > 0;
   const reserved = subtractMoney(periodFunds(period), expenses, budgetSurplus(period, currentSundayReserve(period)));
-
+  const totalDevengar = addMoney(expenses, reserved);
+  const proposedRemaining = subtractMoney(PROPOSED_SALARY, totalDevengar);
+  const proposedExceeded = totalDevengar > PROPOSED_SALARY;
+  const proposedPercent = Math.min(100, Math.max(0, Math.round((totalDevengar / PROPOSED_SALARY) * 100)));
+  const realSalarySurplus = received ? subtractMoney(period.income, totalDevengar) : 0;
+  
   return (
     <div className="dashboard-home">
       <PageHeader
@@ -220,7 +226,8 @@ export function QuincenaPanel() {
             <p className="text-muted">Ahorros y reservas</p>
             <p className="font-display text-xl tabular-nums">{formatMoney(reserved)}</p>
           </div>
-        </div>
+        </div><div className="proposed-salary-summary mt-4 border-t border-line pt-4"><div className="flex items-start justify-between gap-4 text-sm"><div className="min-w-0"><p className="font-medium text-fg">Total a devengar del salario</p><p className="text-xs text-muted">Gastos ({formatMoney(expenses)}) + ahorros y reservas ({formatMoney(reserved)}) frente a {formatMoney(PROPOSED_SALARY)} propuestos</p></div><p className={cn("font-display text-xl tabular-nums shrink-0", proposedExceeded ? "text-bad" : "text-fg")}>{formatMoney(totalDevengar)}</p></div><div className="budget-progress mt-2" role="progressbar" aria-label="Progreso sobre salario general propuesto de C$6,000" aria-valuemin={0} aria-valuemax={100} aria-valuenow={proposedPercent}><span className={proposedExceeded ? "is-over-proposed" : undefined} style={{ width: `${proposedPercent}%` }} /></div>{proposedExceeded && <p className="mt-2 text-xs font-medium text-bad">Te has pasado por {formatMoney(subtractMoney(totalDevengar, PROPOSED_SALARY))} de tu salario general propuesto (C$6,000).</p>}{!proposedExceeded && !received && <p className="mt-2 text-xs text-muted">Disponible sobre salario propuesto: <strong>{formatMoney(proposedRemaining)}</strong></p>}{received && realSalarySurplus > 0 && <p className="mt-2 text-xs font-medium text-good">Te sobran {formatMoney(realSalarySurplus)}. Ahorralo esta quincena.</p>}</div>
+          
         <details className="mt-3 text-sm text-muted"><summary className="cursor-pointer py-2">Aplazado a la próxima quincena · <strong>{formatMoney(deferred)}</strong></summary>
           {period.categories.filter(c => isDeferred(c)).map(c =>
             <button type="button" className="pending-link" key={c.id} onClick={() => showCategory(c.id)}><span>{c.name}</span><strong>{formatMoney(categoryPendingAmount(c))} ›</strong></button>)}
