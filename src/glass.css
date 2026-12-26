@@ -579,3 +579,89 @@ select option {
   stroke: var(--fg) !important;
 }
 
+/* ==========================================================================
+   COLOR SEMÁNTICO DE DINERO: ROJO (gastos/pagos) / VERDE (ahorros/reservas)
+   ========================================================================== */
+.balance-stats [data-money-kind="expense"],
+.balance-stats [data-money-kind="expense"] *,
+.distribution-strip dd[data-money-kind="expense"],
+.distribution-strip dd[data-money-kind="expense"] * {
+  color: #ff5c7a !important;
+}
+
+.balance-stats [data-money-kind="saving"],
+.balance-stats [data-money-kind="saving"] *,
+.distribution-strip dd[data-money-kind="saving"],
+.distribution-strip dd[data-money-kind="saving"] * {
+  color: #34d399 !important;
+}
+
+[data-theme="light"] .balance-stats [data-money-kind="expense"],
+[data-theme="light"] .balance-stats [data-money-kind="expense"] *,
+[data-theme="light"] .distribution-strip dd[data-money-kind="expense"],
+[data-theme="light"] .distribution-strip dd[data-money-kind="expense"] * {
+  color: #be123c !important;
+}
+
+[data-theme="light"] .balance-stats [data-money-kind="saving"],
+[data-theme="light"] .balance-stats [data-money-kind="saving"] *,
+[data-theme="light"] .distribution-strip dd[data-money-kind="saving"],
+[data-theme="light"] .distribution-strip dd[data-money-kind="saving"] * {
+  color: #047857 !important;
+}
+
+.category-card[data-money-kind="expense"] .rubro-dot,
+.category-card[data-money-kind="expense"] .category-dot {
+  background-color: #ff5c7a !important;
+}
+
+.category-card[data-money-kind="expense"] .rubro-amount {
+  color: #ff5c7a !important;
+  border-color: rgba(255, 92, 122, 0.35) !important;
+}
+
+.category-card[data-money-kind="expense"] .rubro-amount * {
+  color: #ff5c7a !important;
+}
+
+.category-card[data-money-kind="saving"] .rubro-dot,
+.category-card[data-money-kind="saving"] .category-dot {
+  background-color: #34d399 !important;
+}
+
+.category-card[data-money-kind="saving"] .rubro-amount {
+  color: #34d399 !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+.category-card[data-money-kind="saving"] .rubro-amount * {
+  color: #34d399 !important;
+}
+
+[data-theme="light"] .category-card[data-money-kind="expense"] .rubro-dot,
+[data-theme="light"] .category-card[data-money-kind="expense"] .category-dot {
+  background-color: #be123c !important;
+}
+
+[data-theme="light"] .category-card[data-money-kind="expense"] .rubro-amount {
+  color: #be123c !important;
+  border-color: rgba(190, 18, 60, 0.35) !important;
+}
+
+[data-theme="light"] .category-card[data-money-kind="expense"] .rubro-amount * {
+  color: #be123c !important;
+}
+
+[data-theme="light"] .category-card[data-money-kind="saving"] .rubro-dot,
+[data-theme="light"] .category-card[data-money-kind="saving"] .category-dot {
+  background-color: #047857 !important;
+}
+
+[data-theme="light"] .category-card[data-money-kind="saving"] .rubro-amount {
+  color: #047857 !important;
+  border-color: rgba(4, 120, 87, 0.35) !important;
+}
+
+[data-theme="light"] .category-card[data-money-kind="saving"] .rubro-amount * {
+  color: #047857 !important;
+}
