@@ -93,9 +93,9 @@ export function MoodFace({
       >
         <defs>
           <radialGradient id={faceGradId} cx="35%" cy="28%" r="72%" fx="32%" fy="24%">
-            <stop offset="0%" stopColor={p.highlight} />
-            <stop offset="48%" stopColor={p.mid} />
-            <stop offset="100%" stopColor={p.edge} />
+            <stop offset="0%" stopColor="#fff380" />
+            <stop offset="48%" stopColor="#facc15" />
+            <stop offset="100%" stopColor="#ca8a04" />
           </radialGradient>
 
           <radialGradient id={glossGradId} cx="50%" cy="25%" r="65%">
@@ -152,7 +152,7 @@ export function MoodFace({
             cx="32"
             cy="33"
             r="23.2"
-            stroke={p.stroke}
+            stroke="#a16207"
             strokeOpacity="0.24"
             strokeWidth="1.6"
           />
