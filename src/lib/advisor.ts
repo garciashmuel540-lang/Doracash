@@ -1,6 +1,15 @@
-import { isDeferred, addMoney, sumMoney, spendingAdvice, savingsTotals, reconciliationAdjustment } from "./money.ts";
+import { isDeferred, addMoney, subtractMoney, sumMoney, spendingAdvice, savingsTotals, reconciliationAdjustment } from "./money.ts";
 import { spendableSurplus } from "./daily.ts";
 import { currentSundayReserve, budgetItems, splitPayment, roleAmount, deferredPaymentsTotal, type Role, type Goal, type Period } from './finance.ts';
+
+export const PROPOSED_SALARY = 5000;
+export type LimitStatus = 'verde' | 'morado' | 'rojo';
+
+export function limitStatusFor(margenLibrePropuesto: number): LimitStatus {
+  if (margenLibrePropuesto >= 500) return 'verde';
+  if (margenLibrePropuesto >= 0) return 'morado';
+  return 'rojo';
+}
 
 export function advisorContext(period: Period | undefined, goals: Goal[], tarjeta: string | null = null, periods = period ? [period] : []) {
   const sum = (role: Role) => period ? roleAmount(period, role) : 0;
@@ -25,17 +34,65 @@ export function advisorContext(period: Period | undefined, goals: Goal[], tarjet
   const ahorroAsignado = addMoney(sum('life'), period?.setAside ?? 0);
   const saldoAnterior = period?.openingBalance ?? 0;
   const reservaDominical = period ? currentSundayReserve(period) : 0;
+  const ahorrosYReservas = addMoney(ahorroAsignado, reservaDominical);
+  const totalDevengar = addMoney(addMoney(gastos, compromisos), ahorrosYReservas);
+  const margenLibrePropuesto = subtractMoney(PROPOSED_SALARY, totalDevengar);
+  const estadoLimite = limitStatusFor(margenLibrePropuesto);
+  const ingresoRealRegistrado = ingreso;
+  const ingresoRealPendiente = ingreso <= 0;
+  const sobranteRealParaAhorrar = ingreso > 0 ? subtractMoney(ingreso, totalDevengar) : null;
   const ajusteConteo = period ? Math.min(0, reconciliationAdjustment(period)) : 0;
   const libre = period ? spendableSurplus(period, reservaDominical) : 0;
+  const ahorro = savingsTotals(periods, goals).total;
+  const aplazado = period ? deferredPaymentsTotal(period) : 0;
   return {
-    hayQuincena: Boolean(period), ingreso, saldoAnterior, reservaDominical, gastos, compromisos, ahorroAsignado, ajusteConteo, libre,
+    hayQuincena: Boolean(period),
+    ingreso,
+    ingresoRealRegistrado,
+    ingresoRealPendiente,
+    salarioPropuestoFijo: PROPOSED_SALARY,
+    totalDevengar,
+    ahorrosYReservas,
+    margenLibrePropuesto,
+    estadoLimite,
+    sobranteRealParaAhorrar,
+    saldoAnterior,
+    reservaDominical,
+    gastos,
+    compromisos,
+    ahorroAsignado,
+    ajusteConteo,
+    libre,
     ...spendingAdvice(ingreso, libre),
-    ahorro: savingsTotals(periods, goals).total,
+    ahorro,
+    ahorroTotalAcumulado: ahorro,
     metas: goals.map(g => ({ nombre: g.name, ahorrado: g.saved, objetivo: g.target })),
-    rubros: period?.categories.map(c => ({ nombre: c.name, tipo: c.role, monto: sumMoney(budgetItems(c).map(i => i.amount)) })) ?? [],
-    pendienteParaOtraQuincena: period ? deferredPaymentsTotal(period) : 0,
-    inicio: period?.start ?? null, fin: period?.end ?? null,
-    tarjeta, deudaTarjetaManual,
+    rubros: period?.categories.map(c => {
+      const monto = sumMoney(budgetItems(c).map(i => i.amount));
+      const pagado = c.paidAmount ?? (c.paid ? monto : 0);
+      const estado = isDeferred(c)
+        ? 'aplazado' as const
+        : c.paid || (monto > 0 && pagado >= monto)
+          ? 'pagado' as const
+          : pagado > 0
+            ? 'parcial' as const
+            : 'pendiente' as const;
+      return {
+        nombre: c.name,
+        tipo: c.role,
+        tipoEtiqueta: c.role === 'life' ? 'ahorro' as const : c.role === 'debt' ? 'compromiso' as const : 'gasto' as const,
+        monto,
+        ubicacion: c.moneyLocation === 'cash' ? 'efectivo' as const : c.moneyLocation === 'account' ? 'cuenta' as const : 'sin_definir' as const,
+        estado,
+        pagado,
+      };
+    }) ?? [],
+    aplazado,
+    pendienteParaOtraQuincena: aplazado,
+    inicio: period?.start ?? null,
+    fin: period?.end ?? null,
+    tarjeta,
+    deudaTarjetaManual,
   };
 }
 export type AdvisorContext = ReturnType<typeof advisorContext>;
