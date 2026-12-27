@@ -15,33 +15,33 @@ const PALETTES: Record<
   { highlight: string; mid: string; edge: string; shadow: string; blush: string; stroke: string }
 > = {
   happy: {
-    highlight: "#6ee7b7",
-    mid: "#10b981",
-    edge: "#047857",
-    shadow: "#022c22",
+    highlight: "#fff380",
+    mid: "#facc15",
+    edge: "#ca8a04",
+    shadow: "#713f12",
     blush: "#fb7185",
-    stroke: "#064e3b",
+    stroke: "#a16207",
   },
   choking: {
-    highlight: "#d8b4fe",
-    mid: "#9333ea",
-    edge: "#581c87",
+    highlight: "#e9d5ff",
+    mid: "#a855f7",
+    edge: "#6b21a8",
     shadow: "#2e1065",
     blush: "#f472b6",
-    stroke: "#3b0764",
+    stroke: "#581c87",
   },
   over: {
     highlight: "#fda4af",
     mid: "#e11d48",
-    edge: "#881337",
+    edge: "#9f1239",
     shadow: "#4c0519",
     blush: "#fb7185",
-    stroke: "#4c0519",
+    stroke: "#881337",
   },
   sad: {
-    highlight: "#93c5fd",
+    highlight: "#bfdbfe",
     mid: "#3b82f6",
-    edge: "#1e3a8a",
+    edge: "#1e40af",
     shadow: "#172554",
     blush: "#60a5fa",
     stroke: "#1e3a8a",
@@ -93,9 +93,9 @@ export function MoodFace({
       >
         <defs>
           <radialGradient id={faceGradId} cx="35%" cy="28%" r="72%" fx="32%" fy="24%">
-            <stop offset="0%" stopColor="#fff380" />
-            <stop offset="48%" stopColor="#facc15" />
-            <stop offset="100%" stopColor="#ca8a04" />
+            <stop offset="0%" stopColor={p.highlight} />
+            <stop offset="48%" stopColor={p.mid} />
+            <stop offset="100%" stopColor={p.edge} />
           </radialGradient>
 
           <radialGradient id={glossGradId} cx="50%" cy="25%" r="65%">
@@ -152,7 +152,7 @@ export function MoodFace({
             cx="32"
             cy="33"
             r="23.2"
-            stroke="#a16207"
+            stroke={p.stroke}
             strokeOpacity="0.24"
             strokeWidth="1.6"
           />
