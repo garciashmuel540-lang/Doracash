@@ -14,7 +14,7 @@ import { Paycheck } from "./paycheck";
 import { SpendingPlanner } from "./spending-planner";
 import { DailyTools } from "./daily-tools";
 import { BankAccess } from "./bank-access";
-import { ItemRow } from "@/components/item-row";
+import { ItemRow } from "@/components/item-row"; import { MoodFace } from "@/components/mood-face";
 import {
   type Period,
   categoryTotal,
@@ -196,7 +196,7 @@ export function QuincenaPanel() {
   const reserved = subtractMoney(periodFunds(period), expenses, budgetSurplus(period, currentSundayReserve(period)));
   const totalDevengar = addMoney(expenses, reserved);
   const proposedRemaining = subtractMoney(PROPOSED_SALARY, totalDevengar);
-  const proposedExceeded = totalDevengar > PROPOSED_SALARY;
+  const proposedExceeded = totalDevengar > PROPOSED_SALARY; const budgetState = proposedRemaining < 0 ? "over" : proposedRemaining < 500 ? "tight" : "ok"; const budgetMood = budgetState === "over" ? "over" : budgetState === "tight" ? "choking" : "happy";
   const proposedPercent = Math.min(100, Math.max(0, Math.round((totalDevengar / PROPOSED_SALARY) * 100)));
   const realSalarySurplus = received ? subtractMoney(period.income, totalDevengar) : 0;
   
@@ -216,7 +216,7 @@ export function QuincenaPanel() {
             </div>
             <ClayWallet />
           </div>
-          <div className="budget-progress mt-3" role="progressbar" aria-label="Progreso sobre salario general propuesto de C$5,000" aria-valuemin={0} aria-valuemax={100} aria-valuenow={proposedPercent}><span className={proposedExceeded ? "is-over-proposed" : undefined} style={{ width: `${proposedPercent}%` }} /></div>{proposedExceeded ? <p className="mt-2 text-xs font-medium text-bad">Excedido por {formatMoney(subtractMoney(totalDevengar, PROPOSED_SALARY))} de C$5,000</p> : received && realSalarySurplus > 0 ? <p className="mt-2 text-xs font-medium text-good">Te sobran {formatMoney(realSalarySurplus)} · Ahorralo</p> : !received ? <p className="mt-2 text-xs text-muted">{formatMoney(proposedRemaining)} libres de C$5,000</p> : null}
+          <div className="mt-3 flex items-center gap-3"><div className="budget-progress budget-progress-track flex-1" role="progressbar" aria-label="Progreso sobre salario general propuesto de C$5,000" aria-valuemin={0} aria-valuemax={100} aria-valuenow={proposedPercent}><span className={cn("budget-progress-fill", proposedExceeded && "is-over-proposed")} data-budget-state={budgetState} style={{ width: `${proposedPercent}%` }} /></div><MoodFace mood={budgetMood} size={28} /></div>{proposedExceeded ? <p className="mt-2 text-xs font-medium text-bad">Excedido por {formatMoney(subtractMoney(totalDevengar, PROPOSED_SALARY))} de C$5,000</p> : received && realSalarySurplus > 0 ? <p className="mt-2 text-xs font-medium text-good">Te sobran {formatMoney(realSalarySurplus)} · Ahorralo</p> : !received ? <p className="mt-2 text-xs text-muted">{formatMoney(proposedRemaining)} libres de C$5,000</p> : null}
           {adjustment < 0 && <p className="count-note">Faltante ya descontado · <strong>{formatMoney(-adjustment)}</strong></p>}
           {canSave > 0 && <Button aria-haspopup="dialog" className="mt-6" onClick={() => { setSavingsAmount(canSave); setAddToSavingsOpen(true); }}>
             <PiggyBank className="size-4" /> Agregar a ahorros <ArrowUpRight className="size-4" />
