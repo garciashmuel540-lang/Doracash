@@ -1,6 +1,6 @@
 import { goalProgress, savingsTotals, lafiseSource, lafisePaid, normalizeSavingsName, splitQuincenalSavings, LAFISE_BOX_LIMIT, LAFISE_CATEGORY, LAFISE_ACCOUNT } from "@/lib/money";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react"; import { MoodFace } from "@/components/mood-face";
 import { Trash2, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shell";
 import { MoneyAmount, Button, Modal, MoneyField } from "@/components/ui";
@@ -36,7 +36,7 @@ function AhorroPage() {
 
   const unlinked = period ? unlinkedSavings(period) : 0;
 
-  const { accounts: inAccounts, rubros: savingsInPeriod, boxRecorded, unlinked: unlinkedTotal, total: totalAhorrado } = savingsTotals(periods, goals);
+  const { accounts: inAccounts, rubros: savingsInPeriod, boxRecorded, unlinked: unlinkedTotal, total: totalAhorrado } = savingsTotals(periods, goals); const [savingsRefTotal, setSavingsRefTotal] = useState<number>(() => { if (typeof window === "undefined") return totalAhorrado; try { const saved = Number(window.localStorage.getItem("doracash_savings_ref_total")); return Number.isFinite(saved) && saved > 0 ? saved : totalAhorrado; } catch { return totalAhorrado; } }); useEffect(() => { if (typeof window === "undefined") return; try { const saved = Number(window.localStorage.getItem("doracash_savings_ref_total")); const currentRef = Number.isFinite(saved) && saved > 0 ? saved : totalAhorrado; if (totalAhorrado >= currentRef) { window.localStorage.setItem("doracash_savings_ref_total", String(totalAhorrado)); setSavingsRefTotal(totalAhorrado); } else { setSavingsRefTotal(currentRef); } } catch { setSavingsRefTotal(totalAhorrado); } }, [totalAhorrado]); const savingsDropped = totalAhorrado < savingsRefTotal;
 
   const namedGoal = (name: string) => {
     const matches = goals.filter(goal => normalizeSavingsName(goal.name) === normalizeSavingsName(name));
@@ -62,7 +62,7 @@ function AhorroPage() {
 
       <section className="hero-card p-5 mb-8">
         <p className="text-xs text-muted">Ahorro Total Acumulado</p>
-        <p className="mt-1 font-display text-5xl leading-none tabular-nums text-good"><MoneyAmount value={totalAhorrado} /></p>
+        <div className="mt-1 flex items-center justify-between gap-3"><p className="font-display text-5xl leading-none tabular-nums text-good"><MoneyAmount value={totalAhorrado} /></p><MoodFace mood={savingsDropped ? "sad" : "happy"} size={36} /></div>{savingsDropped && <p className="mt-2 text-xs font-medium text-muted">Bajaron tus ahorros · ¡volvé a sumar!</p>}
 
         <div className="mt-4 flex flex-col gap-1 text-sm border-t border-line pt-3">
           <p className="flex justify-between">
