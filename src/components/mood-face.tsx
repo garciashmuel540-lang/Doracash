@@ -40,7 +40,7 @@ export function MoodFace({
         flexShrink: 0,
       }}
     >
-      {MOOD_EMOJIS[mood]}
+       <span className="mood-emoji-glyph" aria-hidden="true">{MOOD_EMOJIS[mood]}</span>
     </span>
   );
 }
