@@ -664,3 +664,145 @@ select option {
 [data-theme="light"] .category-card[data-money-kind="saving"] .rubro-amount * {
   color: #047857 !important;
 }
+
+/* ==========================================================================
+   11. ANTI-DESBORDE & RELLENO DE CÁPSULAS / INPUTS / RUBROS
+   ========================================================================== */
+
+/* Regla general anti-desborde en botones, inputs, selects, textareas y badges */
+button,
+.btn,
+a.btn,
+input,
+select,
+textarea,
+.badge,
+.pill,
+.rubro-amount {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  padding-inline: 14px;
+}
+
+/* Inputs de dinero en Ahorros: evitar doble borde / doble cápsula */
+.money-field {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--input-border) !important;
+  border-radius: 14px !important;
+  padding: 0 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 44px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+}
+
+.money-field:focus-within {
+  border-color: var(--fg) !important;
+}
+
+.money-field input:not([type="checkbox"]):not([type="radio"]) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 8px 4px !important;
+  min-width: 0 !important;
+  flex: 1 1 0% !important;
+  text-align: right !important;
+  outline: none !important;
+}
+
+.money-field input:not([type="checkbox"]):not([type="radio"]):focus {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Fila Saldo actual: label + campo de dinero */
+.savings-balance-row,
+.balance-input-row,
+.money-row {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.savings-balance-row > label,
+.balance-input-row > label,
+.money-row > label {
+  flex-shrink: 0 !important;
+}
+
+.savings-balance-row > .money-field,
+.balance-input-row > .money-field,
+.money-row > .money-field {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+}
+
+/* Pastillas de monto en Tus rubros */
+.rubro-amount {
+  padding: 8px 16px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+  line-height: 1.2 !important;
+  overflow: hidden !important;
+}
+
+/* Títulos, encabezados y acordeones dentro de rubros */
+.category-card {
+  padding: 12px 14px !important;
+  gap: 12px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.category-card .category-info,
+.category-card .category-copy,
+.category-card .category-meta,
+.category-card .category-title,
+.category-card .rubro-info,
+.category-card .rubro-copy,
+.category-card h3,
+.category-card h4,
+.category-card p,
+.category-card span,
+.category-card small,
+.category-toggle > div,
+details > summary > div {
+  min-width: 0 !important;
+  overflow-wrap: break-word !important;
+}
+
+.category-card > summary,
+.category-card details > summary,
+.category-card .category-toggle,
+details.category-card > summary {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  min-width: 0 !important;
+}
+
+/* Cifras grandes en .balance-stats y .distribution-strip */
+.balance-stats,
+.balance-stats > *,
+.distribution-strip,
+.distribution-strip > *,
+.distribution-strip dt,
+.distribution-strip dd {
+  min-width: 0 !important;
+  overflow-wrap: break-word !important;
+}
