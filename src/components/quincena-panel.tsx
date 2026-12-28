@@ -187,8 +187,8 @@ export function QuincenaPanel() {
   const accountPendingCategories = period.categories.filter(
     (c) => (c.moneyLocation ?? "account") === "account" && !isDeferred(c, period.status) && categoryPendingAmount(c) > 0,
   );
-  const cashMoneyKind = cash > 0 && cashPendingCategories.every(isCategorySaving) ? "saving" : "expense";
-  const accountMoneyKind = account > 0 && accountPendingCategories.every(isCategorySaving) ? "saving" : "expense";
+  const getLocationBreakdown = (categories: Period["categories"]) => { const savingsParts: number[] = []; const expenseParts: number[] = []; const debtParts: number[] = []; for (const c of categories) { const pending = categoryPendingAmount(c); if (c.items.length === 0) { if (c.role === "life") savingsParts.push(pending); else if (c.role === "debt") debtParts.push(pending); else expenseParts.push(pending); continue; } const total = categoryTotal(c); if (total <= 0) { if (c.role === "life") savingsParts.push(pending); else if (c.role === "debt") debtParts.push(pending); else expenseParts.push(pending); continue; } const ratio = pending >= total ? 1 : pending / total; for (const item of c.items) { if (item.amount <= 0) continue; const itemRole = item.roleOverride ?? c.role; const share = ratio === 1 ? item.amount : Math.round(item.amount * ratio * 100) / 100; if (itemRole === "life") savingsParts.push(share); else if (itemRole === "debt") debtParts.push(share); else expenseParts.push(share); } } const savingsTotal = sumMoney(savingsParts); const expenseTotal = sumMoney(expenseParts); const debtTotal = sumMoney(debtParts); const outflowTotal = addMoney(expenseTotal, debtTotal); const isMixed = savingsTotal > 0 && outflowTotal > 0; const moneyKind = isMixed ? "mixed" : savingsTotal > 0 && outflowTotal === 0 ? "saving" : "expense"; const outflowLabel = debtTotal > 0 && expenseTotal > 0 ? "Gastos y deuda" : debtTotal > 0 ? "Deuda" : "Gastos"; return { savingsTotal, expenseTotal, debtTotal, outflowTotal, isMixed, moneyKind, outflowLabel }; }; const cashBreakdown = getLocationBreakdown(cashPendingCategories); const cashMoneyKind = cash > 0 && cashPendingCategories.every(isCategorySaving) ? "saving" : cashBreakdown.moneyKind;
+  const accountBreakdown = getLocationBreakdown(accountPendingCategories); const accountMoneyKind = account > 0 && accountPendingCategories.every(isCategorySaving) ? "saving" : accountBreakdown.moneyKind;
   const rate = savingsRate(period);
   const hasFunds = periodFunds(period) > 0;
   const balanceLabel = formatMoney(hasFunds ? Math.abs(surplus) : expenses);
@@ -309,13 +309,13 @@ export function QuincenaPanel() {
           <dt className="text-sm text-muted">Por pagar esta quincena en efectivo</dt>
           <dd className="mt-1 break-words font-display text-xl tabular-nums" data-money-kind={cashMoneyKind}>
             {formatMoney(cash)}
-          </dd>
+          </dd>{cashBreakdown.isMixed && (<div className="dist-breakdown"><span className="dist-breakdown-row" data-kind="saving"><span className="dist-dot dist-dot-saving" aria-hidden="true" /><span>{formatMoney(cashBreakdown.savingsTotal)} Ahorros</span></span><span className="dist-breakdown-row" data-kind="expense"><span className="dist-dot dist-dot-expense" aria-hidden="true" /><span>{formatMoney(cashBreakdown.outflowTotal)} {cashBreakdown.outflowLabel}</span></span></div>)}
         </div>
         <div className="min-w-0 px-4">
           <dt className="text-sm text-muted">Por pagar esta quincena desde cuenta</dt>
           <dd className="mt-1 break-words font-display text-xl tabular-nums" data-money-kind={accountMoneyKind}>
             {formatMoney(account)}
-          </dd>
+          </dd>{accountBreakdown.isMixed && (<div className="dist-breakdown"><span className="dist-breakdown-row" data-kind="saving"><span className="dist-dot dist-dot-saving" aria-hidden="true" /><span>{formatMoney(accountBreakdown.savingsTotal)} Ahorros</span></span><span className="dist-breakdown-row" data-kind="expense"><span className="dist-dot dist-dot-expense" aria-hidden="true" /><span>{formatMoney(accountBreakdown.outflowTotal)} {accountBreakdown.outflowLabel}</span></span></div>)}
         </div>
       </dl>
 
