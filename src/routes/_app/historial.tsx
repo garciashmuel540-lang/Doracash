@@ -1,4 +1,5 @@
-import { subtractMoney } from "@/lib/money";
+import { addMoney, subtractMoney } from "@/lib/money";
+import { PROPOSED_SALARY } from "@/lib/advisor";
 import { ExportRubros } from "@/components/export-rubros";
 import { MoneyAmount } from "@/components/ui";
 import { createFileRoute } from "@tanstack/react-router";
@@ -6,7 +7,7 @@ import { PageHeader } from "@/components/shell";
 import { useFinance } from "@/lib/store";
 import {
   categoryPaidAmount, categoryPendingAmount, categoryTotal, formatRange, formatMoney,
-  currentSundayReserve, periodExpenses, periodSurplus, roleAmount, sortedPeriods,
+  currentSundayReserve, periodExpenses, roleAmount, sortedPeriods,
 } from "@/lib/finance";
 
 export const Route = createFileRoute("/_app/historial")({
@@ -32,8 +33,15 @@ function HistorialPage() {
           {closedPeriods.map((savedPeriod, index) => {
             const period = { ...savedPeriod, categories: savedPeriod.categories ?? [] };
             const categories = period.categories.filter((category) => categoryTotal(category) > 0 || category.note?.trim());
+            const pagoRecibido = period.income || 0;
             const expenses = periodExpenses(period);
-            const surplus = periodSurplus(period);
+            const savingsRubros = roleAmount(period, "life");
+            const setAside = period.setAside || 0;
+            const totalDevengado = addMoney(addMoney(expenses, savingsRubros), setAside);
+            const margenPropuesto = subtractMoney(PROPOSED_SALARY, totalDevengado);
+            const budgetState = margenPropuesto >= 500 ? "ok" : margenPropuesto >= 0 ? "tight" : "over";
+            const progressPercent = Math.min(100, Math.max(0, (totalDevengado / PROPOSED_SALARY) * 100));
+            const sobranteReal = pagoRecibido > 0 ? subtractMoney(pagoRecibido, totalDevengado) : null;
             const previous = closedPeriods[index + 1];
             const previousExpenses = previous ? periodExpenses({ ...previous, categories: previous.categories ?? [] }) : 0;
             const change = subtractMoney(expenses, previousExpenses);
@@ -49,15 +57,56 @@ function HistorialPage() {
                 </div>
 
                 <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4 text-sm mt-4 border-t border-line pt-4">
-                  <div><dt className="text-muted text-xs">Pago recibido</dt><dd className="font-medium"><MoneyAmount value={period.income || 0} /></dd></div>
+                  <div><dt className="text-muted text-xs">Pago recibido</dt><dd className="font-medium"><MoneyAmount value={pagoRecibido} /></dd></div>
                   {Boolean(period.openingBalance) && <div><dt className="text-muted text-xs">Recibido del cierre anterior</dt><dd><MoneyAmount value={period.openingBalance!} /></dd></div>}
                   {period.carriedOut !== undefined && <div><dt className="text-muted text-xs">Saldo trasladado</dt><dd><MoneyAmount value={period.carriedOut} /></dd></div>}
                   <div><dt className="text-muted text-xs">Gastos presupuestados</dt><dd className="font-medium"><MoneyAmount value={expenses} outflow /></dd></div>
-                  <div><dt className="text-muted text-xs">Presupuesto en rubros de ahorro</dt><dd className="font-medium"><MoneyAmount value={roleAmount(period, "life")} /></dd></div>
+                  <div><dt className="text-muted text-xs">Presupuesto en rubros de ahorro</dt><dd className="font-medium"><MoneyAmount value={savingsRubros} /></dd></div>
                   {currentSundayReserve(period) > 0 && <div><dt className="text-muted text-xs">Reserva dominical al cierre</dt><dd><MoneyAmount value={currentSundayReserve(period)} /></dd></div>}
-                  <div><dt className="text-muted text-xs">Apartado para ahorro</dt><dd className="font-medium"><MoneyAmount value={period.setAside || 0} /></dd></div>
-                  <div><dt className="text-muted text-xs">Margen libre presupuestado</dt><dd className="font-medium"><MoneyAmount value={surplus} /></dd></div>
+                  <div><dt className="text-muted text-xs">Apartado para ahorro</dt><dd className="font-medium"><MoneyAmount value={setAside} /></dd></div>
+                  <div className="min-w-0">
+                    <dt className="text-muted text-xs">Margen libre presupuestado</dt>
+                    <dd
+                      className="font-medium break-words"
+                      style={{ color: margenPropuesto >= 0 ? "var(--success)" : "var(--danger)" }}
+                    >
+                      {margenPropuesto >= 0
+                        ? `${formatMoney(margenPropuesto)} libres de ${formatMoney(PROPOSED_SALARY)}`
+                        : `Excedido por ${formatMoney(Math.abs(margenPropuesto))} de ${formatMoney(PROPOSED_SALARY)}`}
+                    </dd>
+                  </div>
                 </dl>
+
+                <div className="mt-4 border-t border-line pt-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                    <span className="text-muted text-xs">Total devengado</span>
+                    <span className="font-medium whitespace-nowrap">
+                      <MoneyAmount value={totalDevengado} />
+                      <span className="text-muted text-xs font-normal"> / {formatMoney(PROPOSED_SALARY)}</span>
+                    </span>
+                  </div>
+                  <div
+                    className="budget-progress-row"
+                    role="progressbar"
+                    aria-label={`Total devengado sobre ${formatMoney(PROPOSED_SALARY)}`}
+                    aria-valuemin={0}
+                    aria-valuemax={PROPOSED_SALARY}
+                    aria-valuenow={totalDevengado}
+                  >
+                    <div className="budget-progress-track">
+                      <div
+                        className="budget-progress-fill"
+                        data-budget-state={budgetState}
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                  {sobranteReal !== null && sobranteReal > 0 && (
+                    <p className="mt-2 text-xs break-words" style={{ color: "var(--success)" }}>
+                      Sobrante real (sobre pago recibido): {formatMoney(sobranteReal)}
+                    </p>
+                  )}
+                </div>
 
                 {previous && <p className="daily-note mt-3 text-sm">
                   {change === 0 ? "Presupuestaste lo mismo en gastos" : `Presupuestaste ${formatMoney(Math.abs(change))} ${change > 0 ? "más" : "menos"} en gastos`}
@@ -71,7 +120,7 @@ function HistorialPage() {
                   <p className="text-xs text-muted mt-1">Conceptos registrados al cerrar la quincena.</p>
                   <div className="flex flex-wrap justify-between items-start gap-2 py-4 text-sm">
                     <span>Pago de esta quincena{period.incomeReceivedOn && ` · ${period.incomeReceivedOn.split("-").reverse().join("/")}`}</span>
-                    <span className="font-medium whitespace-nowrap"><MoneyAmount value={period.income || 0} /></span>
+                    <span className="font-medium whitespace-nowrap"><MoneyAmount value={pagoRecibido} /></span>
                   </div>
 
                   {categories.length === 0 ? (
@@ -106,10 +155,10 @@ function HistorialPage() {
                       })}
                     </ul>
                   )}
-                  {period.setAside > 0 ? (
+                  {setAside > 0 ? (
                     <div className="border-t border-line pt-4 flex flex-wrap justify-between gap-2 text-sm">
                       <span>Apartado para ahorro</span>
-                      <span className="font-medium whitespace-nowrap"><MoneyAmount value={period.setAside} /></span>
+                      <span className="font-medium whitespace-nowrap"><MoneyAmount value={setAside} /></span>
                     </div>
                   ) : null}
                 </details>
