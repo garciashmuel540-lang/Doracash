@@ -77,11 +77,14 @@ export async function uploadSummaryToDrive(
   });
 
   const data = (await response.json().catch(() => null)) as
-    | (Partial<DriveUploadResponse> & { error?: string })
+    | (Partial<DriveUploadResponse> & { error?: string; stage?: string; status?: number; reason?: string })
     | null;
 
   if (!response.ok || !data?.ok || !data.fileId || !data.action || !data.updatedAt) {
-    throw new Error(data?.error || "No se pudo respaldar el resumen en Google Drive.");
+    const base = data?.error || "No se pudo respaldar el resumen en Google Drive.";
+    const httpStatus = typeof data?.status === "number" ? data.status : response.status;
+    const details = [data?.stage ? `stage: ${data.stage}` : null, httpStatus ? `status: ${httpStatus}` : null, data?.reason ? `reason: ${data.reason}` : null].filter((p): p is string => Boolean(p));
+    throw new Error(details.length > 0 ? `${base} (${details.join(", ")})` : base);
   }
 
   return {

@@ -30,7 +30,7 @@ const uploadSchema = z.object({
 
 function readDriveEnv() {
   const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() || '';
-  const privateKey = (process.env.GOOGLE_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+  const privateKey = (process.env.GOOGLE_PRIVATE_KEY || '').trim().replace(/^["']|["']$/g, '').replace(/\\n/g, '\n').replace(/\r/g, '').trim();
   const folderId = process.env.DRIVE_FOLDER_ID?.trim() || '';
   return {
     clientEmail,
@@ -39,6 +39,9 @@ function readDriveEnv() {
     configured: Boolean(clientEmail && privateKey && folderId),
   };
 }
+type DriveStage = 'auth' | 'search' | 'create' | 'update'; class DriveSyncError extends Error { constructor(public stage: DriveStage, public status: number, public reason: string, message: string) { super(message); } }
+function sanitizeReason(raw: string): string { return raw.replace(/[\r\n]+/g, ' ').replace(/ya29\.[A-Za-z0-9\-_.]+/g, '[redacted]').replace(/-----BEGIN[^-]+-----[\s\S]*?-----END[^-]+-----/g, '[redacted]').trim().slice(0, 200); }
+async function readGoogleErrorReason(response: Response, fallback: string): Promise<string> { try { const data = (await response.json()) as { error?: { message?: string; errors?: { reason?: string; message?: string }[] } | string; error_description?: string }; if (typeof data.error === 'string') return sanitizeReason(data.error_description ? `${data.error}: ${data.error_description}` : data.error) || fallback; const reason = data.error?.errors?.[0]?.reason; const msg = data.error?.message || data.error?.errors?.[0]?.message || data.error_description; return sanitizeReason(reason && msg && !msg.includes(reason) ? `${reason}: ${msg}` : msg || reason || '') || fallback; } catch { return fallback; } }
 
 function base64Url(input: string | Buffer): string {
   return Buffer.from(input)
@@ -79,11 +82,11 @@ async function getAccessToken(clientEmail: string, privateKey: string): Promise<
     }),
   });
   if (!response.ok) {
-    throw new Error('No se pudo autenticar la Service Account con Google Drive.');
+    throw new DriveSyncError('auth', response.status, await readGoogleErrorReason(response, 'auth_failed'), 'No se pudo autenticar la Service Account con Google Drive.');
   }
   const data = (await response.json()) as { access_token?: string };
   if (!data.access_token) {
-    throw new Error('Google no devolvió un token de acceso válido.');
+    throw new DriveSyncError('auth', 502, 'missing_access_token', 'Google no devolvió un token de acceso válido.');
   }
   return data.access_token;
 }
@@ -103,7 +106,7 @@ async function findExistingFileId(
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!response.ok) {
-    throw new Error('No se pudo buscar el archivo en Google Drive.');
+    throw new DriveSyncError('search', response.status, await readGoogleErrorReason(response, 'search_failed'), 'No se pudo buscar el archivo en Google Drive.');
   }
   const data = (await response.json()) as { files?: { id?: string }[] };
   return data.files?.[0]?.id || null;
@@ -114,7 +117,7 @@ async function updateFile(
   fileId: string,
   content: string,
 ): Promise<string> {
-  const url = `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true`;
+  const url = `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true&includeItemsFromAllDrives=true`;
   const response = await fetch(url, {
     method: 'PATCH',
     headers: {
@@ -124,7 +127,7 @@ async function updateFile(
     body: content,
   });
   if (!response.ok) {
-    throw new Error('No se pudo actualizar el archivo en Google Drive.');
+    throw new DriveSyncError('update', response.status, await readGoogleErrorReason(response, 'update_failed'), 'No se pudo actualizar el archivo en Google Drive.');
   }
   const data = (await response.json()) as { id?: string };
   return data.id || fileId;
@@ -154,7 +157,7 @@ async function createFile(
     `--${boundary}--`,
   ].join('\r\n');
 
-  const url = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id&supportsAllDrives=true';
+  const url = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id&supportsAllDrives=true&includeItemsFromAllDrives=true';
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -164,11 +167,11 @@ async function createFile(
     body,
   });
   if (!response.ok) {
-    throw new Error('No se pudo crear el archivo en Google Drive.');
+    throw new DriveSyncError('create', response.status, await readGoogleErrorReason(response, 'create_failed'), 'No se pudo crear el archivo en Google Drive.');
   }
   const data = (await response.json()) as { id?: string };
   if (!data.id) {
-    throw new Error('Google Drive no devolvió el ID del archivo creado.');
+    throw new DriveSyncError('create', 502, 'missing_file_id', 'Google Drive no devolvió el ID del archivo creado.');
   }
   return data.id;
 }
@@ -224,7 +227,7 @@ export const Route = createFileRoute('/api/drive-sync')({
             message: err instanceof Error ? err.message : 'unknown',
           });
           return json(
-            { ok: false, error: 'No se pudo respaldar el resumen en Google Drive.' },
+            err instanceof DriveSyncError ? { ok: false, error: 'No se pudo respaldar el resumen en Google Drive.', stage: err.stage, status: err.status, reason: err.reason } : { ok: false, error: 'No se pudo respaldar el resumen en Google Drive.' },
             502,
           );
         }
