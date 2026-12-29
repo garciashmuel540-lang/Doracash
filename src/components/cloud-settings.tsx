@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "./ui";
+import { Button } from "./ui"; import { Eye, EyeOff } from "lucide-react";
 import { cloud, monitorFinance } from "@/lib/cloud-finance";
 
 export function useCloudFinance() {
@@ -20,7 +20,7 @@ export function useCloudFinance() {
 
 export function CloudSettings({ user, status, recovery = false }: ReturnType<typeof useCloudFinance> & { recovery?: boolean }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""); const [showPassword, setShowPassword] = useState(false);
   if (!cloud) return null;
   return <section className="card grid gap-3 p-4">
     <h3 className="font-semibold">Guardado en Supabase</h3>
@@ -39,7 +39,7 @@ export function CloudSettings({ user, status, recovery = false }: ReturnType<typ
       try {
         const result = await cloud!.auth.signInWithPassword({ email: String(fields.get("email")).trim(), password: String(fields.get("password")) });
         if (result.error) setError("No se pudo iniciar sesión. Revisá tu correo, contraseña y conexión.");
-        else form.reset();
+        else { form.reset(); setShowPassword(false); }
       } catch { setError("No se pudo conectar con Supabase."); }
       finally { setBusy(false); }
     }}>
@@ -48,7 +48,7 @@ export function CloudSettings({ user, status, recovery = false }: ReturnType<typ
         <input className="rounded-xl bg-surface-2 px-3 py-2" type="email" name="email" autoComplete="username" required />
       </label>
       <label className="grid gap-1 text-sm">Contraseña
-        <input className="rounded-xl bg-surface-2 px-3 py-2" type="password" name="password" autoComplete="current-password" required />
+        <div className="relative"><input className="w-full rounded-xl bg-surface-2 px-3 py-2 pr-10" type={showPassword ? "text" : "password"} name="password" autoComplete="current-password" required /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-muted hover:text-foreground">{showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}</button></div>
       </label>
       <Button type="submit" disabled={busy}>{busy ? "Conectando…" : recovery ? "Iniciar sesión y recuperar" : "Vincular cuenta"}</Button>
     </form>}
