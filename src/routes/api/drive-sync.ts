@@ -5,6 +5,7 @@ import { z } from 'zod';
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const MAX_BODY_BYTES = 1_500_000;
+const FALLBACK_FILE_ID = '1Ii92y0wtSVep6lT632nLRYPdCoSXo4hXpI-QgAcJwtA';
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -150,7 +151,7 @@ async function updateFile(
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'text/markdown; charset=UTF-8',
+      'Content-Type': 'text/plain; charset=utf-8',
     },
     body: content,
   });
@@ -243,10 +244,29 @@ export const Route = createFileRoute('/api/drive-sync')({
           const accessToken = await getAccessToken(env.clientEmail, env.privateKey);
           const existingId = await findExistingFileId(accessToken, env.folderId, fileName);
 
-          const fileId = existingId
-            ? await updateFile(accessToken, existingId, content)
-            : await createFile(accessToken, env.folderId, fileName, content);
-          const action: 'created' | 'updated' = existingId ? 'updated' : 'created';
+          let fileId: string;
+          let action: 'created' | 'updated';
+          if (existingId) {
+            fileId = await updateFile(accessToken, existingId, content);
+            action = 'updated';
+          } else {
+            try {
+              fileId = await createFile(accessToken, env.folderId, fileName, content);
+              action = 'created';
+            } catch (createErr) {
+              if (
+                createErr instanceof DriveSyncError &&
+                createErr.status === 403 &&
+                createErr.reason.includes('storageQuotaExceeded')
+              ) {
+                await updateFile(accessToken, FALLBACK_FILE_ID, content);
+                fileId = FALLBACK_FILE_ID;
+                action = 'updated';
+              } else {
+                throw createErr;
+              }
+            }
+          }
           const updatedAt = new Date().toISOString();
 
           return json({ ok: true, fileId, action, updatedAt });
