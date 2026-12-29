@@ -18,8 +18,8 @@ const STORAGE_AUTO_SYNC = "doracash-drive-auto-sync";
 const STORAGE_LAST_SYNC = "doracash-drive-last-sync";
 
 export type DriveSyncState = {
-  periods: Period[];
-  goals: Goal[];
+  periods?: Period[];
+  goals?: Goal[];
 };
 
 export type DriveStatusResponse = {
@@ -97,10 +97,14 @@ function periodFileLabel(period: Period): string {
 }
 
 function categoryStatus(category: Category): "Pagado" | "Aplazado" | "Pendiente" {
-  const total = categoryTotal(category);
-  const pending = categoryPendingAmount(category);
-  if (category.paid || (total > 0 && pending === 0)) return "Pagado";
-  if (category.deferRemainder) return "Aplazado";
+  const safeCategory: Category = {
+    ...category,
+    items: Array.isArray(category?.items) ? category.items : [],
+  };
+  const total = categoryTotal(safeCategory);
+  const pending = categoryPendingAmount(safeCategory);
+  if (safeCategory.paid || (total > 0 && pending === 0)) return "Pagado";
+  if (safeCategory.deferRemainder) return "Aplazado";
   return "Pendiente";
 }
 
@@ -108,31 +112,34 @@ function categoryLocationLabel(category: Category): "Efectivo" | "Cuenta" {
   return category.moneyLocation === "cash" ? "Efectivo" : "Cuenta";
 }
 
-function formatCategorySection(title: string, categories: Category[]): string[] {
+function formatCategorySection(title: string, categories: Category[] = []): string[] {
+  const safeCategories = Array.isArray(categories) ? categories : [];
   const lines: string[] = [`## ${title}`, ""];
-  if (categories.length === 0) {
+  if (safeCategories.length === 0) {
     lines.push("- Sin rubros registrados.", "");
     return lines;
   }
 
-  for (const cat of categories) {
-    const total = categoryTotal(cat);
-    const paid = categoryPaidAmount(cat);
-    const pending = categoryPendingAmount(cat);
-    const status = categoryStatus(cat);
-    const location = categoryLocationLabel(cat);
+  for (const cat of safeCategories) {
+    const safeItems = Array.isArray(cat?.items) ? cat.items : [];
+    const safeCat: Category = { ...cat, items: safeItems };
+    const total = categoryTotal(safeCat);
+    const paid = categoryPaidAmount(safeCat);
+    const pending = categoryPendingAmount(safeCat);
+    const status = categoryStatus(safeCat);
+    const location = categoryLocationLabel(safeCat);
     const detailParts = [`${location}`, `${status}`, `Total: ${formatMoney(total)}`];
     if (paid > 0 && pending > 0) {
       detailParts.push(`Pagado: ${formatMoney(paid)}`, `Pendiente: ${formatMoney(pending)}`);
     }
-    lines.push(`- **${cat.name}** — ${detailParts.join(" · ")}`);
-    for (const item of cat.items) {
+    lines.push(`- **${safeCat.name}** — ${detailParts.join(" · ")}`);
+    for (const item of safeItems) {
       if (item.amount > 0) {
         lines.push(`  - ${item.name}: ${formatMoney(item.amount)}`);
       }
     }
-    if (cat.note?.trim()) {
-      lines.push(`  - Nota: ${cat.note.trim()}`);
+    if (safeCat.note?.trim()) {
+      lines.push(`  - Nota: ${safeCat.note.trim()}`);
     }
   }
   lines.push("");
@@ -147,13 +154,33 @@ function formatTimestamp(date: Date): string {
   }).format(date);
 }
 
-export function buildQuincenaSummaryMarkdown(period: Period, goals: Goal[], updatedAt = new Date()): string {
+export function buildQuincenaSummaryMarkdown(
+  period: Period,
+  goals: Goal[] = [],
+  updatedAt = new Date(),
+  allPeriods?: Period[],
+): string {
   const label = formatRange(period.start, period.end);
   const statusLabel = period.status === "open" ? "Activa" : "Cerrada";
 
-  const savingsCats = period.categories.filter((c) => c.role === "life");
-  const expenseCats = period.categories.filter((c) => c.role === "need");
-  const debtCats = period.categories.filter((c) => c.role === "debt");
+  const safeCategories = (Array.isArray(period?.categories) ? period.categories : []).map((c) => ({
+    ...c,
+    items: Array.isArray(c?.items) ? c.items : [],
+  }));
+  const safeGoals = Array.isArray(goals) ? goals : [];
+  const safePeriods = (Array.isArray(allPeriods) && allPeriods.length > 0 ? allPeriods : [period]).map(
+    (p) => ({
+      ...p,
+      categories: (Array.isArray(p?.categories) ? p.categories : []).map((c) => ({
+        ...c,
+        items: Array.isArray(c?.items) ? c.items : [],
+      })),
+    }),
+  );
+
+  const savingsCats = safeCategories.filter((c) => c.role === "life");
+  const expenseCats = safeCategories.filter((c) => c.role === "need");
+  const debtCats = safeCategories.filter((c) => c.role === "debt");
 
   const sumCats = (list: Category[]) => list.reduce((acc, c) => acc + categoryTotal(c), 0);
   const savingsRubrosTotal = sumCats(savingsCats);
@@ -191,16 +218,16 @@ export function buildQuincenaSummaryMarkdown(period: Period, goals: Goal[], upda
     "",
   ];
 
-  if (goals.length === 0) {
+  if (safeGoals.length === 0) {
     lines.push("- No hay cuentas de ahorro registradas.");
   } else {
-    for (const goal of goals) {
+    for (const goal of safeGoals) {
       const targetText = goal.target > 0 ? ` / meta ${formatMoney(goal.target)}` : "";
       lines.push(`- **${goal.name}:** ${formatMoney(goal.saved)}${targetText}`);
     }
   }
 
-  const totalSaved = savingsTotals(goals).saved;
+  const totalSaved = savingsTotals(safePeriods, safeGoals).total;
   lines.push(
     "",
     `**Ahorro total acumulado:** ${formatMoney(totalSaved)}`,
@@ -217,8 +244,10 @@ export async function syncQuincenaSummaryToDrive(
   state: DriveSyncState,
 ): Promise<DriveSyncResult> {
   const now = new Date();
-  const active = openPeriod({ periods: state.periods });
-  const ordered = sortedPeriods(state.periods);
+  const safePeriods = Array.isArray(state?.periods) ? state.periods : [];
+  const safeGoals = Array.isArray(state?.goals) ? state.goals : [];
+  const active = openPeriod({ periods: safePeriods });
+  const ordered = sortedPeriods(safePeriods);
   const targetPeriods = active
     ? [active, ...ordered.filter((p) => p.id !== active.id)]
     : ordered;
@@ -227,7 +256,7 @@ export async function syncQuincenaSummaryToDrive(
   for (const period of targetPeriods) {
     const label = periodFileLabel(period);
     const fileName = `Doracash - Resumen ${label}.md`;
-    const markdown = buildQuincenaSummaryMarkdown(period, state.goals, now);
+    const markdown = buildQuincenaSummaryMarkdown(period, safeGoals, now, safePeriods);
     await uploadSummaryToDrive(fileName, markdown);
     updatedFiles += 1;
   }

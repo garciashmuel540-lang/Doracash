@@ -13,13 +13,14 @@ import {
 const DEBOUNCE_MS = 3000;
 
 export function DriveSyncSettings() {
-  const periods = useFinance((state) => state.periods);
-  const goals = useFinance((state) => state.goals);
+  const periods = useFinance((state) => (Array.isArray(state.periods) ? state.periods : []));
+  const goals = useFinance((state) => (Array.isArray(state.goals) ? state.goals : []));
 
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [autoSync, setAutoSync] = useState<boolean>(() => getAutoSyncEnabled());
   const [lastSync, setLastSync] = useState<string | null>(() => getLastDriveSync());
+  const [successMessage, setSuccessMessage] = useState<string>("");
   const [error, setError] = useState<string>("");
 
   const syncInFlightRef = useRef(false);
@@ -40,19 +41,31 @@ export function DriveSyncSettings() {
     };
   }, []);
 
-  const runSync = useCallback(async () => {
+  const runSync = useCallback(async (isAuto = false) => {
     if (syncInFlightRef.current) return;
     syncInFlightRef.current = true;
     setBusy(true);
     setError("");
+    setSuccessMessage("");
 
     try {
-      const { periods: currentPeriods, goals: currentGoals } = useFinance.getState();
+      const storeState = useFinance.getState();
+      const safePeriods = Array.isArray(storeState?.periods) ? storeState.periods : [];
+      const safeGoals = Array.isArray(storeState?.goals) ? storeState.goals : [];
+
+      if (safePeriods.length === 0) {
+        if (!isAuto) {
+          setSuccessMessage("No hay quincenas registradas todavía para respaldar.");
+        }
+        return;
+      }
+
       const result = await syncQuincenaSummaryToDrive({
-        periods: currentPeriods,
-        goals: currentGoals,
+        periods: safePeriods,
+        goals: safeGoals,
       });
       setLastSync(result.syncedAt);
+      setSuccessMessage(`Respaldo subido a Google Drive · ${result.syncedAt}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo respaldar en Google Drive.");
     } finally {
@@ -73,12 +86,13 @@ export function DriveSyncSettings() {
       skipFirstAutoRef.current = false;
       return;
     }
+    if (periods.length === 0) return;
 
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
     }
     debounceTimerRef.current = window.setTimeout(() => {
-      void runSync();
+      void runSync(true);
     }, DEBOUNCE_MS);
 
     return () => {
@@ -129,7 +143,7 @@ export function DriveSyncSettings() {
             <Button
               variant="primary"
               disabled={busy}
-              onClick={() => void runSync()}
+              onClick={() => void runSync(false)}
               className="gap-2"
             >
               <RefreshCw className={busy ? "size-4 animate-spin" : "size-4"} aria-hidden="true" />
@@ -156,6 +170,12 @@ export function DriveSyncSettings() {
             </button>
           </label>
         </>
+      ) : null}
+
+      {successMessage ? (
+        <p role="status" className="text-sm text-good">
+          {successMessage}
+        </p>
       ) : null}
 
       {error ? (
