@@ -6,6 +6,7 @@ import { feedbackToast as toast } from "@/lib/feedback-toast";
 import { cn } from "@/lib/cn";
 import { useFinance, importFinance } from "@/lib/store";
 import { CloudSettings, useCloudFinance } from "./cloud-settings";
+import { DriveSyncSettings } from "./drive-sync-settings";
 import { FinancialCompanions } from "./financial-companions";
 import { InteractionFeedback } from "./interaction-feedback";
 import { FeedbackSettings } from "./feedback-settings";
@@ -301,6 +302,7 @@ function SettingsDialog({ open, recovery, onOpenChange }: { open: boolean; recov
           </Button>
         )}
         <CloudSettings {...sync} recovery={recovery} />
+        <DriveSyncSettings />
         <Button variant="quiet" full onClick={download}>Descargar respaldo</Button>
         <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-surface-2 px-5 text-sm font-medium">
           Restaurar respaldo
