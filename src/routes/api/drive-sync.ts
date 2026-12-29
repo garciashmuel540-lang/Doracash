@@ -28,9 +28,30 @@ const uploadSchema = z.object({
   content: z.string().min(1).max(1_000_000),
 });
 
+function normalizePrivateKey(raw: string): string {
+  let key = raw.trim();
+  if (key.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(key) as { private_key?: unknown };
+      if (typeof parsed.private_key === 'string') {
+        key = parsed.private_key;
+      }
+    } catch {
+      // Si no es JSON válido, continuar con la normalización de texto plano.
+    }
+  }
+  return key
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .replace(/\\\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\r/g, '')
+    .trim();
+}
+
 function readDriveEnv() {
   const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() || '';
-  const privateKey = (process.env.GOOGLE_PRIVATE_KEY || '').trim().replace(/^["']|["']$/g, '').replace(/\\n/g, '\n').replace(/\r/g, '').trim();
+  const privateKey = normalizePrivateKey(process.env.GOOGLE_PRIVATE_KEY || '');
   const folderId = process.env.DRIVE_FOLDER_ID?.trim() || '';
   return {
     clientEmail,
@@ -39,7 +60,8 @@ function readDriveEnv() {
     configured: Boolean(clientEmail && privateKey && folderId),
   };
 }
-type DriveStage = 'auth' | 'search' | 'create' | 'update'; class DriveSyncError extends Error { constructor(public stage: DriveStage, public status: number, public reason: string, message: string) { super(message); } }
+type DriveStage = 'auth' | 'sign' | 'search' | 'create' | 'update';
+class DriveSyncError extends Error { constructor(public stage: DriveStage, public status: number, public reason: string, message: string) { super(message); } }
 function sanitizeReason(raw: string): string { return raw.replace(/[\r\n]+/g, ' ').replace(/ya29\.[A-Za-z0-9\-_.]+/g, '[redacted]').replace(/-----BEGIN[^-]+-----[\s\S]*?-----END[^-]+-----/g, '[redacted]').trim().slice(0, 200); }
 async function readGoogleErrorReason(response: Response, fallback: string): Promise<string> { try { const data = (await response.json()) as { error?: { message?: string; errors?: { reason?: string; message?: string }[] } | string; error_description?: string }; if (typeof data.error === 'string') return sanitizeReason(data.error_description ? `${data.error}: ${data.error_description}` : data.error) || fallback; const reason = data.error?.errors?.[0]?.reason; const msg = data.error?.message || data.error?.errors?.[0]?.message || data.error_description; return sanitizeReason(reason && msg && !msg.includes(reason) ? `${reason}: ${msg}` : msg || reason || '') || fallback; } catch { return fallback; } }
 
@@ -64,10 +86,16 @@ function createServiceAccountJwt(clientEmail: string, privateKey: string): strin
     }),
   );
   const unsigned = `${header}.${payload}`;
-  const signer = createSign('RSA-SHA256');
-  signer.update(unsigned);
-  signer.end();
-  const signature = base64Url(signer.sign(privateKey));
+  let signature: string;
+  try {
+    const signer = createSign('RSA-SHA256');
+    signer.update(unsigned);
+    signer.end();
+    signature = base64Url(signer.sign(privateKey));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new DriveSyncError('sign', 500, sanitizeReason(msg), 'No se pudo firmar el token de acceso.');
+  }
   return `${unsigned}.${signature}`;
 }
 
@@ -227,7 +255,15 @@ export const Route = createFileRoute('/api/drive-sync')({
             message: err instanceof Error ? err.message : 'unknown',
           });
           return json(
-            err instanceof DriveSyncError ? { ok: false, error: 'No se pudo respaldar el resumen en Google Drive.', stage: err.stage, status: err.status, reason: err.reason } : { ok: false, error: 'No se pudo respaldar el resumen en Google Drive.' },
+            err instanceof DriveSyncError
+              ? { ok: false, error: 'No se pudo respaldar el resumen en Google Drive.', stage: err.stage, status: err.status, reason: err.reason }
+              : {
+                  ok: false,
+                  error: 'No se pudo respaldar el resumen en Google Drive.',
+                  stage: 'runtime',
+                  status: 502,
+                  reason: sanitizeReason(err instanceof Error ? err.message : String(err)),
+                },
             502,
           );
         }
